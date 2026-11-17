@@ -1,34 +1,40 @@
 ---
 name: memory-dream
-description: Consolidation ("dream") pass over one ~/memory/projects folder: refresh stale index lines, merge duplicates, archive spent content. Explicit use only: /memory-dream <folder>.
+description: Deep consolidation ("dream") of one ~/memory/projects folder: merge facts into their home doc, cut executed and superseded content, fix the index. Explicit use only: /memory-dream <folder>.
 disable-model-invocation: true
 ---
 
-Consolidate the memory folder in $ARGUMENTS (a `~/memory/projects/<name>` dir; ask if missing).
+Consolidate the memory folder in $ARGUMENTS (a `~/memory/projects/<name>` dir; ask if missing). The goal is docs that read as current truth, not a fresher index. The memory conventions in `~/.claude/CLAUDE.md` ("Updating memory") are the spec.
 
-## Operations
+You coordinate; fresh subagents read and edit. Small folder: one subagent. Big folder: one per group of subfolders, disjoint scopes. Give each its scope plus the Docs, Index and Rails sections. Route the cross-scope findings they report to the owning agent. Write the root index last, from their reports.
 
-- Merge duplicated facts into their one home; fix contradictions at the source.
-- Relative dates become absolute, except inside quoted speech and frozen evidence files.
-- Retire stale or superseded content to `_archive/<today>.md` instead of deleting: verbatim block quote plus a one-line provenance note, and update pointers to it. Retiring a whole file cites the doc's own admission bar.
-- A fact with no home in its doc (unsourced, undated, off-topic) moves to the archive with an origin note. Don't trust it in place, don't delete it.
-- Refresh `## Index` in the root and subdir AGENTS.md/CLAUDE.md maps: one line per entry, matching reality. Index `_archive/` and standalone artifacts (HTML) too.
+## Docs (most of the work)
+
+- One home per fact: merge facts restated across docs into their home; point to it from elsewhere.
+- Delete instruction-shaped content for executed work: done plan nodes, launch instructions, superseded snapshots and meeting prep. The home doc keeps a dated work-log line as residue. Whole spent docs go the same way, citing their admission bar.
+- Fix contradictions at the source. A home doc lagging its plan or run-state doc gets brought current.
+- Facts that may still matter but have no home (unsourced, undated, off-topic) go verbatim to `_archive/<today>.md` with an origin note.
+- Skill friction sections found in docs: report them (which skill, the notes) instead of archiving.
+- Relative dates become absolute, except in quoted speech and frozen evidence files.
+
+## Index
+
+- Index and map lines say what an entry is, never its status; status lives in the home doc. Strip status from lines you touch.
+- One line per live file or subdir; fix dead references. Leave "See its CLAUDE.md" pointers alone when CLAUDE.md symlinks to AGENTS.md.
 
 ## Rails
 
-- Freshness: before writing ANY index or summary line, refreshed or newly added, read its source doc to the latest dated entry, and the folder's plan or run-state doc too if it has one (home docs often lag them). Every error seen in testing was a line written from a partial read.
-- Coverage: check every root index line against its source doc. Keep a checklist; skip nothing silently.
-- Fix dead references. Leave "See its CLAUDE.md" pointers alone when CLAUDE.md symlinks to AGENTS.md.
-- Small itemized edits; never rewrite a whole file.
-- Status tables get the corrected value plainly, no "(previously: ...)" notes.
-- Edit only `.md` files inside the target. Don't stage or commit; the ~/memory sync job does.
+- Freshness: before rewriting anything that states current state, read its sources (home doc, plan or run-state doc) to the latest dated entry. Read-only live checks (gh, dig) are fine; record results as "measured <date>".
+- Coverage: checklist every doc in scope; skip nothing silently.
+- Stay in scope: report cross-scope fixes instead of making them.
+- Itemized edits. A fully spent doc may be deleted or cut to a stub; never regenerate a live doc whole. No style edits beyond consolidation.
+- Only `.md` files in scope. Leave frozen evidence dirs (findings/, evidence/, resources/) alone. Don't stage or commit.
 
 ## Report
 
-Index lines checked vs changed, merges, contradictions fixed, items archived, dead links fixed. A near no-op is fine.
+Per doc: facts merged, executed content deleted, contradictions fixed, items archived. Then cross-scope findings, skill friction found, and index changes. A near no-op is fine.
 
 ## Friction Notes
 
-- 2026-11-17 (first real run, mcp folder, ~420 files): review patches must be built from real files only; `diff -ruN` follows the CLAUDE.md -> AGENTS.md symlinks and doubles those hunks.
-- 2026-11-17: the undated-fact quarantine archived a real note (`user-notes.md`, undated "ask team next week"). Pending JL's review on whether the rule is too eager.
-- 2026-11-17: in-session runs on big folders are context-heavy; one fresh subagent per subfolder would scale better.
+- 2026-11-17: review patches must be built from real files only; `diff -ruN` follows the CLAUDE.md -> AGENTS.md symlinks and doubles those hunks.
+- 2026-11-17: the undated-fact quarantine archived a real note (`user-notes.md`). Pending JL's review on whether the rule is too eager.
