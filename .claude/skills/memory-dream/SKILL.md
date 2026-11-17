@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Consolidate the memory folder in $ARGUMENTS (a `~/memory/projects/<name>` dir; ask if missing). The goal is docs that read as current truth, not a fresher index. The memory conventions in `~/.claude/CLAUDE.md` ("Updating memory") are the spec.
 
-You coordinate; fresh subagents read and edit. Snapshot the folder to `$TMPDIR` first. Small folder: one subagent. Big folder: one per group of subfolders, disjoint scopes. Give each its scope plus the Docs, Index and Rails sections. Route the cross-scope findings they report to the owning agent. Write the root index last, from their reports. Finish with a fresh read-only auditor comparing against the snapshot for lost content and stale present-tense claims; fix what it finds.
+You coordinate; fresh subagents read and edit. Snapshot the folder to `$TMPDIR` first. Small folder: one subagent. Big folder: one per group of subfolders, disjoint scopes. Give each its scope plus the Docs, Index and Rails sections. Route the cross-scope findings they report to the owning agent. Write the root index last, from their reports, and report a fix if this folder's line in the parent `~/memory/projects` index went stale (don't edit it). Finish with a fresh read-only auditor comparing against the snapshot for lost content and stale present-tense claims; fix what it finds.
 
 ## Docs (most of the work)
 
@@ -38,3 +38,5 @@ Per doc: facts merged, executed content deleted, contradictions fixed, items arc
 
 - 2026-11-17: review patches must be built from real files only; `diff -ruN` follows the CLAUDE.md -> AGENTS.md symlinks and doubles those hunks.
 - 2026-11-17: the undated-fact quarantine archived a real note (`user-notes.md`). Pending JL's review on whether the rule is too eager.
+- 2026-11-17 (chat-adapter): with one subagent covering the root doc, its brief must carve out the root `## Index`, or the subagent and the coordinator both write it.
+- 2026-11-17 (chat-adapter): the auditor found a durable fix plus its owners buried in a deleted run-state log (goval-iac "Busy" wedge). Run-state sections hide how-tos inside narrative, so sweep them line by line before cutting.
