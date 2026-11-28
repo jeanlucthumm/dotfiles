@@ -91,6 +91,9 @@ fp @ {
         clip
         paste
 
+        # Documents
+        poppler-utils # PDF tools: pdftotext, pdfinfo, pdfimages, pdftoppm
+
         # Sysadmin
         manix # CLI for nix docs
         yadm # Dotfile manager
