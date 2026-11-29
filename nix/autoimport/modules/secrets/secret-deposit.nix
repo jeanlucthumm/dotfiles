@@ -1,12 +1,15 @@
-# Manual hardware-key-gated deposit of decrypted secrets to remote (keyless) hosts.
+# Manual hardware-key-gated deposit of decrypted secrets to remote hosts.
 #
-# TODO: deprecate. The server is now an agenix recipient via its SSH host key
-# (see _age/secrets.nix), so migrate the remaining targets to plain
-# age.secrets on the server and delete this module.
+# TODO: deprecate. The server is an agenix recipient via its SSH host key
+# (withServer in _age/secrets.nix). One target remains: claude-telegram (see
+# secrets.nix). To finish: add the server to claude-telegram.age's recipients
+# and rekey (needs the YubiKey), point claude-agent.nix at age.secrets instead
+# of the deposited env file, drop the target, then delete this module.
 #
-# Headless servers boot unattended and cannot perform a YubiKey PIN+touch, so
-# they cannot be agenix recipients. Instead, a secret is decrypted here behind
-# the hardware key, then pushed over SSH to the destination. The decryption
+# Background: a YubiKey identity needs a PIN+touch, which an unattended server
+# can't do. Before the server's host key was a recipient, a secret was
+# decrypted here behind the hardware key, then pushed over SSH to the
+# destination. The decryption
 # authority never lives on the remote box. Run manually from the CLI -- SSH auth
 # uses the FIDO2 key, so every run requires a touch.
 #
@@ -78,7 +81,7 @@ _: {
     options.jl.secretDeposit = {
       targets = lib.mkOption {
         description = ''
-          Secrets to push from this hardware-key host to a remote (keyless) host.
+          Secrets to push from this hardware-key host to a remote host.
           Each target is decrypted locally via agenix (run `delock` first on
           Darwin), then written over SSH to the destination. SSH auth uses the
           FIDO2 security key, so each run requires a touch.

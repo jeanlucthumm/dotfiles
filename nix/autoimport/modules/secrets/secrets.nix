@@ -78,10 +78,12 @@ fp @ {jlib, ...}: {
           pinentry-tty # Enter password in terminal
         ];
 
-      # Push the Telegram bot token to the keyless server. Decrypted locally
-      # behind the hardware key, then written over SSH (FIDO2 touch) as an env
-      # file that the claude-agent unit reads via EnvironmentFile. See
-      # secret-deposit.nix and claude-agent.nix.
+      # Push the Telegram bot token to the server. claude-telegram.age is
+      # workstations-only (not withServer in _age/secrets.nix), so the server
+      # can't decrypt it itself: it is decrypted locally behind the hardware
+      # key, then written over SSH (FIDO2 touch) as an env file that the
+      # claude-agent unit reads via EnvironmentFile. See secret-deposit.nix and
+      # claude-agent.nix.
       #
       # No Anthropic key is deposited on purpose: the agent authenticates with
       # the claude.ai subscription via `claude auth login`, and an
