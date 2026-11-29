@@ -119,10 +119,15 @@ agenix. Encrypted files in `autoimport/modules/secrets/_age/`, recipients in
 Secrets are decrypted with **YubiKey-backed age identities** (PIV), so decryption
 needs a PIN + touch. On Darwin run `delock` to mount them.
 
-The server is keyless and cannot be an agenix recipient. Instead,
-`deposit-secrets` (see `secrets/secret-deposit.nix`) decrypts locally behind the
-hardware key and pushes plaintext over SSH to the server. Configure via
-`jl.secretDeposit.targets`.
+The server is an agenix recipient via its SSH host key (`keys.server.hostKey`;
+the `withServer` list in `_age/secrets.nix`), so server secrets are plain
+`age.secrets` on the server. Workstations stay recipients too, so secrets
+survive losing the server.
+
+Legacy: `deposit-secrets` (see `secrets/secret-deposit.nix`) decrypts locally
+behind the hardware key and pushes plaintext over SSH. Still used for
+`claude-telegram`, which is workstations-only. Configure via
+`jl.secretDeposit.targets`; don't add new targets.
 
 ## Private configuration
 
