@@ -80,7 +80,6 @@
 
         lmstudio # LLM experimentation
         tor-browser # Privacy browser
-        google-cloud-sdk # Google Cloud CLI
         chromium # For Dart dev and PWAs
 
         karere # Chat (WhatsApp client)

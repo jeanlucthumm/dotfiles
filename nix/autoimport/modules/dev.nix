@@ -46,6 +46,7 @@ fp @ {
         mdformat # Markdown formatter
         tuicr # PR review in the terminal
         flarectl # Cloudflare CLI (zones, DNS, WAF)
+        google-cloud-sdk # Google Cloud CLI (gcloud, gsutil, bq)
         python3Packages.huggingface-hub # Hugging Face Hub CLI (`hf`): login, upload/download model repos
         tuicr # Code review in the terminal
         fpkgs.hex-cli # Hex (hex.tech) notebook CLI: author/run projects from the terminal
