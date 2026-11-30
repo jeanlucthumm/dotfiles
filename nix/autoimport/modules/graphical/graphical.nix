@@ -111,8 +111,7 @@ fp @ {
         ffmpeg # Media processing toolkit
         usbutils # USB utilities
         # signStable: keep macOS permission grants across upgrades.
-        # TODO: re-enable once neovide-0.17.1 cargo vendor fetch builds again
-        # (signStable neovide) # Neovim GUI
+        (signStable neovide) # Neovim GUI
         (signStable obsidian) # Note taking; also provides the official `obsidian-cli`
       ];
       xdg.configFile."kitty/url_hints.py".source = ./_kitty-url-hints.py;
