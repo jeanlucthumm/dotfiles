@@ -79,7 +79,7 @@ fp @ {jlib, ...}: {
         ];
 
       # Push the Telegram bot token to the server. claude-telegram.age is
-      # workstations-only (not withServer in _age/secrets.nix), so the server
+      # workstations-only (not withServer in _age/agenix-rules.nix), so the server
       # can't decrypt it itself: it is decrypted locally behind the hardware
       # key, then written over SSH (FIDO2 touch) as an env file that the
       # claude-agent unit reads via EnvironmentFile. See secret-deposit.nix and

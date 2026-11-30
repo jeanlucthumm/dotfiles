@@ -3,7 +3,7 @@
   # re-adding if found, but nothing references them. Don't authorize them anywhere.
   desktop = {
     ssh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP66W+zH1wVKLB/fXdWF5VIHR5ggphdRMtWzd26uL7I3";
-    # TODO: at cutover, secrets.nix switches from desktop.ssh to desktop.age
+    # TODO: at cutover, agenix-rules.nix switches from desktop.ssh to desktop.age
     age = "age1yubikey1qghw2ekp6tcdxfjd6f43pz5dzwd3v6vlvpha38edtmw78ampyeglznchv5m";
     fido2 = {
       signing = "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIJEk+rWWR5oECawCCbJ6o4PQGFFztMKVJhTQcY8cIodlAAAAD3NzaDpnaXQtc2lnbmluZw== desktop-git-signing";

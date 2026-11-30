@@ -113,14 +113,14 @@ needs the right platform.
 ## Secrets
 
 agenix. Encrypted files in `autoimport/modules/secrets/_age/`, recipients in
-`autoimport/modules/secrets/_age/secrets.nix`, public keys centralised in
+`autoimport/modules/secrets/_age/agenix-rules.nix`, public keys centralised in
 `autoimport/modules/secrets/_pubkeys.nix` (exposed as `flake.pubkeys`).
 
 Secrets are decrypted with **YubiKey-backed age identities** (PIV), so decryption
 needs a PIN + touch. On Darwin run `delock` to mount them.
 
 The server is an agenix recipient via its SSH host key (`keys.server.hostKey`;
-the `withServer` list in `_age/secrets.nix`), so server secrets are plain
+the `withServer` list in `_age/agenix-rules.nix`), so server secrets are plain
 `age.secrets` on the server. Workstations stay recipients too, so secrets
 survive losing the server.
 

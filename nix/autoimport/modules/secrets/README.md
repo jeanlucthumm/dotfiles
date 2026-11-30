@@ -2,14 +2,14 @@
 
 ## Quick Steps
 
-1. **Add secret to `secrets.nix`**:
+1. **Add secret to `_age/agenix-rules.nix`**:
    ```nix
    "my-new-secret.age".publicKeys = acc; // Uses desktop + macbook keys
    ```
 
 2. **Create the encrypted secret file**:
    ```bash
-   cd secrets/
+   cd autoimport/modules/secrets/_age/
    agenix -e my-new-secret.age
    ```
    This opens your editor to enter the secret content.

@@ -1,10 +1,11 @@
 # Manual hardware-key-gated deposit of decrypted secrets to remote hosts.
 #
 # TODO: deprecate. The server is an agenix recipient via its SSH host key
-# (withServer in _age/secrets.nix). One target remains: claude-telegram (see
-# secrets.nix). To finish: add the server to claude-telegram.age's recipients
-# and rekey (needs the YubiKey), point claude-agent.nix at age.secrets instead
-# of the deposited env file, drop the target, then delete this module.
+# (withServer in _age/agenix-rules.nix). One target remains: claude-telegram
+# (see secrets.nix). To finish: add the server to claude-telegram.age's
+# recipients and rekey (needs the YubiKey), point claude-agent.nix at
+# age.secrets instead of the deposited env file, drop the target, then delete
+# this module.
 #
 # Background: a YubiKey identity needs a PIN+touch, which an unattended server
 # can't do. Before the server's host key was a recipient, a secret was
