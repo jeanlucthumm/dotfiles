@@ -123,7 +123,6 @@ writeShellApplication {
     # The export file deliberately lives OUTSIDE the workspace: jj would
     # auto-snapshot a workspace-resident file straight into the PR commit.
     export REVIEW_BASE="$base"
-    export REVIEW_SESSION_KEY="$ws_name"
     export REVIEW_EXPORT_FILE="''${TMPDIR:-/tmp}/review-pr-$ws_name.md"
     export REVIEW_QUIT_ON_CLOSE=1
 
