@@ -1,20 +1,12 @@
-# Kitty watcher: keep a wide window's text column readable.
+# Kitty watcher: pad a lone window wider than MAX_COLS down to MAX_COLS,
+# centered. Narrower windows, and windows that stop being alone in their tab,
+# get default padding back.
 #
-# When a tab shows a single window and that window is wider than MAX_COLS
-# columns, this pads it left and right so it shows exactly MAX_COLS columns,
-# centered. When the window is narrower, the configured default padding is
-# restored. Tabs with several windows are left alone, except that a window
-# which stops being alone in its tab gets its padding reset to default.
+# Our own padding changes fire on_resize too, so only re-decide when the
+# allotted width or cell width (font size) changes.
 #
-# Manual overrides (cmd+i / cmd+o run `set-spacing`) still work. A padding
-# change alters the column count, which fires on_resize, but it does not alter
-# the total width kitty allots to the window. This watcher only re-decides when
-# that allotted width (or the cell width, i.e. font size) changes, so a manual
-# choice sticks until the next real resize.
-#
-# Padding is applied from a zero-delay timer instead of inside on_resize:
-# on_resize runs in the middle of a layout pass, and re-laying out from there
-# leaves the outer pass with stale geometry.
+# Padding is applied from a zero-delay timer: on_resize runs mid-layout, and
+# re-laying out there leaves the outer pass with stale geometry.
 from typing import Any
 
 from kitty.boss import Boss
@@ -24,7 +16,7 @@ from kitty.window import Window
 MAX_COLS = 160
 
 # window id -> (allotted width px, cell width px) at the last decision.
-# Presence also means "this window was last seen alone in its tab".
+# Only lone windows are tracked.
 _seen: dict[int, tuple[int, int]] = {}
 # window id -> padding (pt, or None for default) waiting to be applied.
 _pending: dict[int, float | None] = {}

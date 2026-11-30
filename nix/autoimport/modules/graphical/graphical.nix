@@ -277,10 +277,6 @@ fp @ {
             "cmd+h" = "previous_window";
             "cmd+l" = "next_window";
             "cmd+enter" = "new_window_with_cwd";
-            "cmd+i" = let
-              pad = "900";
-            in "remote_control set-spacing padding-left=${pad} padding-right=${pad}";
-            "cmd+o" = "remote_control set-spacing padding=default";
           };
         };
         nushell.shellAliases.nv = "neovide --frame transparent --fork";
