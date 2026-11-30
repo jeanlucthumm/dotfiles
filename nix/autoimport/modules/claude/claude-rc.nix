@@ -206,8 +206,8 @@ _: {
     config = {
       systemd.user.services = lib.mapAttrs' mkUnit cfg.dirs;
       # Per-session debug logs and transcript copies; rc.log stays while its
-      # unit runs.
-      systemd.user.tmpfiles.rules = [
+      # unit runs. Gated on dirs: tmpfiles is Linux-only and darwin has none.
+      systemd.user.tmpfiles.rules = lib.optionals (cfg.dirs != {}) [
         "e ${stateDir} - - - 3d"
         "x ${stateDir}/*/rc.log"
       ];
