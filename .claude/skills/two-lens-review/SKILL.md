@@ -23,6 +23,8 @@ Common spine, in both prompts:
   applies fixes. In a jj workspace any stray edit auto-snapshots into the PR
   commit, so this is a hard rule, not a preference.
 - You did not write this change; try to break it.
+- The stated intent, and any rule the change follows, can be wrong too. If
+  you have good reason to think so, say so.
 - Fetch the diff (`gh pr diff <n>`, or jj for pending work) and read enough
   surrounding code at the branch to VERIFY each candidate before reporting.
   Unverified hunches stay out or go in marked unconfirmed.

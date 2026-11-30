@@ -16,7 +16,9 @@ So after drafting, send out an adversarial agent with a deliberately
 unbiased prompt: the doc path and "verify this independently against
 primary sources; try to break its premises, edges, and node scoping".
 No author reasoning, no hints about which parts you're confident in.
-A wrong premise costs far more mid-execution than one verification pass
+Tell it the plan's policies and decisions are fair game too, even ones
+that read as settled: if it has good reason to think one is wrong, it
+says so. A wrong premise costs far more mid-execution than one verification pass
 costs now; in this skill's first run it reshaped the entire rollout.
 
 Don't trust a single pass's negative risk judgments ("unlikely to
@@ -79,3 +81,9 @@ no information loss.
 - Expected values for test tools (smoke pods, curl probes) were guessed
   wrong and only the adversarial pass caught it; read the tool's runbook
   or code before writing the value.
+- Two adversarial passes checked a plan's premises and both left its
+  problem statement alone: it came from a spec sentence about what the
+  user sees, and the product code one layer up already recovered. A
+  scoping dive found that after the plan was drafted, and the graph was
+  parked. Before drafting, trace what the user feels today end to end
+  in code, and ask the adversarial agent whether the problem exists.
