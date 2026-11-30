@@ -32,3 +32,17 @@ is in `cut-keep.md`; every agent below gets it.
 
 Report: cut by category, flagged or asked about but left (with reason), and
 anything you couldn't verify.
+
+## Friction Notes
+
+- jj stack, one commit per PR: reviewers launched while the applier edits the
+  parent commit saw the child rewritten and briefly conflicted under them.
+  Have them read by change id with `jj --ignore-working-copy`, or launch them
+  only after the parent is done.
+- Trimming a comment in the parent that the child deletes makes the child's
+  rebase conflict. Expected; resolve by keeping the child's deletion.
+- 2026-11-25: reviewers reading with `--ignore-working-copy` saw the last
+  snapshot, which predated the applier's latest edits, so their line numbers
+  and two findings were stale. Run `jj st` right before launching them. One
+  reviewer ran a plain `jj st` anyway and snapshotted mid-review; tell them
+  explicitly.

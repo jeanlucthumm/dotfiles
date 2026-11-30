@@ -65,3 +65,19 @@ Launch a human code review of a jj workspace's PR commit in Neovide via
   request (hover/documentSymbol), not client attachment.
 - Known gotchas (left pane has no LSP by design, tsserver OOM fix, statusline
   shows only progress) are in the `nvim-review-flow` memory for this project.
+
+## Friction Notes
+
+- 2026-11-24: Neovide was commented out of the nix config (broken 0.17.1 build), so `--spawn`
+  failed with "neovide not found on PATH". Re-enabled the same day; if it's missing again,
+  prepend a store copy (`ls -d /nix/store/*neovide*-signed`) to PATH.
+- codediff.nvim is unpinned, so a major bump can break review.nvim (2026-11 v4:
+  `vim/filetype ... gsub (a nil value)`). Check upstream review.nvim for a fix first. lazy
+  loads the GitHub fork (no `dev = true`): fix in the local checkout, push, then
+  `nvim --headless "+Lazy! update review.nvim" +qa`.
+- On a large monorepo the first open can take a minute or more with a blank start screen (big tree,
+  fresh git index). Wait; re-running `Review workspace` just stacks duplicate review tabs.
+- Smoke test without the user: `review-pr --headless <throwaway jj repo>`, drive the socket.
+  `--remote-expr` quoting is painful; use `luaeval('dofile("/path/step.lua")')`. To test an
+  unpushed checkout, append `"+set rtp^=<checkout>"` before `"+Review workspace"` in a copy of
+  the script (lazy resets rtp, so `--cmd` doesn't stick).

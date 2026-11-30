@@ -111,3 +111,19 @@ unseen.
 - The coordinator rewrites the plan doc's Run state often, so a separate planner session's edits
   to the same doc keep bouncing. The planner sends rulings by message, and the coordinator folds
   them into the doc and confirms.
+- Run state drifted into multi-line entries (review triage lists, probe numbers, commit ids per
+  round, rebase narratives) during a long post-review phase, and JL called it "too detailed"
+  (2026-11-24). The one-line, outcomes-only rule stayed in the skill but lost to "record
+  everything before compaction". Carry-over detail belongs in chat (pre-compact notes), not in the
+  doc; a decision's lasting content goes to Design.
+- Spawning a fixer with `isolation: "worktree"` failed three times in a row with "WorktreeCreate
+  hook failed: claude-worktree-create: Hook cancelled" (2026-11-25, load average 14, 41 worktrees
+  under `.claude/worktrees/`). Fallback that worked: SendMessage the node's owner, whose pinned
+  worktree still exists, and say why it's doing the follow-up. Finished jobs' worktrees pile up
+  across a graph; nothing in this skill cleans them.
+- Open question: how to balance small patch-up rounds against a full deslop pass. In one graph
+  (2026-11-25) every node and fixer brief asked for "deslop last" except three
+  tiny final rounds (about 20 test and CI lines in all, never deslopped). A pass per patch-up
+  round costs a lot for a few lines; one pass after the last round lands after review and voids
+  approvals. Deslop also missed the biggest slop item, a hand-rolled HTTP client and cookie jar
+  in an example program; the automated PR reviewer caught it.

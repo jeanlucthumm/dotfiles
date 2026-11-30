@@ -70,7 +70,12 @@ I have ADHD + often am sleep deprived. Keep outputs short and digestable.
 - Generally, that means taking friction notes somewhere to be incorporated into skills or tooling
   (ask user for where if you're not sure)
 - For skills specifically, if you encounter friction, create or append to the `## Friction Notes` section in
-  the skill itself. Simple bullet points.
+  the skill itself. Simple bullet points. These don't have to be major issues, we want to capture small things
+  as well.
+- A step the skill left out that you had to work out yourself counts, even when the workaround took one
+  command. So does a skill you read with cat or grep instead of loading it. Write the note in the same turn
+  you work around it: smooth workarounds are the ones that never get noted, and the next agent works them
+  out again.
 
 ## Work additions
 
