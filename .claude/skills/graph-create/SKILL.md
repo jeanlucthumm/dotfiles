@@ -87,3 +87,16 @@ no information loss.
   scoping dive found that after the plan was drafted, and the graph was
   parked. Before drafting, trace what the user feels today end to end
   in code, and ask the adversarial agent whether the problem exists.
+- In a hub-child session, the user's calls route through the hub one at
+  a time, not through AskUserQuestion. The plan then holds a "Calls for
+  JL" queue (background, options, recommendation each) and stays a draft
+  until they're answered. The skill doesn't say this (11-30).
+- The hub asked for a "graph overview link", which the skill doesn't
+  define. What worked: a published Artifact page with a mermaid DAG,
+  node cards flagged live/dark/pending-call, and the call queue, linked
+  from the plan's header (11-30).
+- Pass two, run blind, overturned a premise pass one had only flagged as
+  "may": the code already settled it (a failed staging verification
+  wedges the deploy pipeline). When pass one raises an open question about another
+  system's behavior, have the redraft name it as a premise to verify,
+  so pass two reads that code instead of inheriting the "may".

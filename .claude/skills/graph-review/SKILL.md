@@ -73,3 +73,7 @@ discrepancies": they audit the plan doc for free (stale comments, wrong
 metric names, overstated scope), and the plan entry gets corrected. Before
 contradicting the user's factual claim, check the primary source (ticket,
 dashboard, code), not memory docs.
+
+## Friction Notes
+
+- 2026-11-30: JL says this skill is outdated. Don't use it until he has reviewed it.
