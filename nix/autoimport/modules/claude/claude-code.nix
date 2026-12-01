@@ -210,6 +210,15 @@ fp: {
       '';
     };
 
+    options.jl.claude.pluginDirs = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      description = ''
+        Plugin dirs every session loads in place (CLAUDE_CODE_PLUGIN_DIRS).
+        A list so each module adds its own; joined with ":" into the env var.
+      '';
+    };
+
     config = {
       jl.stableExe.claude = {
         # Way more up to date than nixpkgs.
@@ -217,6 +226,9 @@ fp: {
         exe = "bin/.claude-unwrapped";
         prefixPath = [pkgs.procps pkgs.ripgrep]; # what upstream's wrapper adds
       };
+
+      # Mods are yadm-tracked in ~/.claude/mods, so every host has them.
+      jl.claude.pluginDirs = ["~/.claude/mods/self-compact"];
 
       home.packages = [
         cfg.package
@@ -253,10 +265,9 @@ fp: {
         # version), which also switches off plugin auto-update. Without this,
         # marketplace plugins freeze at their install version.
         env.FORCE_AUTOUPDATE_PLUGINS = "1";
-        # Mods are yadm-tracked in ~/.claude/mods, so every host has them.
-        # Each loads in place as a --plugin-dir, so edits hot-reload
-        # (colon-separated list; only read from user settings).
-        env.CLAUDE_CODE_PLUGIN_DIRS = "~/.claude/mods/self-compact";
+        # Each dir loads in place as a --plugin-dir, so edits hot-reload
+        # (only read from user settings).
+        env.CLAUDE_CODE_PLUGIN_DIRS = lib.concatStringsSep ":" cfg.pluginDirs;
 
         hooks = {
           WorktreeCreate = [
