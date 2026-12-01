@@ -1,3 +1,18 @@
 Before I read these, can you potentially anticipate what I'm going to need background in and rewrite them accordingly to guide me to the final decision?
 
 Shape each decision as **Background** (just the mechanism I need to judge it), **The call** (exactly what I'm deciding, plus a proposed option only when you're relatively confident in one), **Risk** (blast radius, how it's verified, what stops it), then your recommendation and a yes/no question. One decision per message.
+
+## What comes to me
+
+Your confidence isn't the filter; it can't see what's unwritten. Decide it yourself and tell me in one line, unless:
+
+1. It turns on something unwritten: a human nuance, an unrecorded conversation, a call in my head. You can search Slack, Granola and memory faster than I can recall, so if the answer is written down, that's no reason to ask.
+2. A wrong call would be hard to see or hard to undo: nothing would catch it, or it's a one-way door. A test, a watched rollout and a cheap revert mean decide.
+3. Hard rules: model-facing text and protos or public wire shapes (2 on blind surfaces: no metric shows a prompt got worse, and clients snapshot shapes), and reversing one of my decisions (1: the reasons may live in my head).
+
+These are principles, not an if-else table. When I say a call should or shouldn't have come to me, add a friction note: which principle misfired and why.
+
+## Friction Notes
+
+- 2026-12-01: alert thresholds came to me as a decision. Prod metrics plus a few days of watching and tuning is a loop that catches a bad pick (2), so it was the agent's call.
+- 2026-12-01: the planner decided alone, because it felt confident, to drop a ban from a client's instruction prompt. Model-facing text (3).
