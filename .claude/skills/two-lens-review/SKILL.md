@@ -72,3 +72,8 @@ are reported, not acted on. A behavioral fix ships with a test that sets
 up the finding's inputs/state and fails without the fix. Re-run static
 checks after fixes. Do not loop —
 a second full review pass is the human's call, not yours.
+
+## Friction Notes
+
+- 2026-12-01: For unpushed work the reviewers run `jj diff` in the author's workspace, and every jj command snapshots the working copy into the PR commit. So the author can't make temporary edits there (mutation checks, scratch test copies) while reviewers run: they'd review the mutated code and could snapshot it. I held my mutation check until both reviews came back. The skill doesn't say so.
+- 2026-12-01: one reviewer's plain `jj diff` hung while snapshotting the author's workspace, so it fell back to `jj --ignore-working-copy diff --git -r <change>`. Putting `--ignore-working-copy` in the reviewer prompt's diff command avoids both the hang and the snapshot risk in the note above.
