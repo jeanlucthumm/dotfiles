@@ -54,6 +54,8 @@ I have ADHD + often am sleep deprived. Keep outputs short and digestable.
 
 <important>We use jj not git! Do not use git commands</important>
 
+Human attention is the most precious resources.
+
 ## Jujutsu workflow
 
 - Use colocated repos (`jj git init --colocate .`) so Git tools stay interoperable;
