@@ -15,6 +15,11 @@ Do a yadm add and commit pass
   conflicts. After resolving, grep for references the incoming commits added to anything a
   local commit renamed. Then `nix eval` each host's toplevel drvPath before pushing; a remote
   commit can break a host the other machine never evaluated.
+- 2026-12-01: after a flake.lock bump, the first `nix eval` of a host fetches the new inputs:
+  macbook took ~7 min and desktop longer, so a loop over all hosts overruns the 10-min foreground
+  limit. Run the eval loop with `run_in_background` and commit the non-nix files meanwhile.
+  Host names: `nix eval .#darwinConfigurations --apply builtins.attrNames` (and nixos/home);
+  macbook-work is not a host in this flake.
 - 2026-12-02: `yadm status` hides untracked files (`status.showUntrackedFiles=no`), so new
   skills and commands never show and passes missed some for months. List them with
   `yadm status --short --untracked-files=normal -- nix .claude/skills .claude/commands .claude/agents .claude/mods`.
