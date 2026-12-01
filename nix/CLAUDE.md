@@ -124,6 +124,9 @@ the `withServer` list in `_age/agenix-rules.nix`), so server secrets are plain
 `age.secrets` on the server. Workstations stay recipients too, so secrets
 survive losing the server.
 
+API keys and logins for agents don't go in agenix: they live in the "Server"
+1Password vault, fetched with `get-key` (see `secrets/get-key.nix`).
+
 Legacy: `deposit-secrets` (see `secrets/secret-deposit.nix`) decrypts locally
 behind the hardware key and pushes plaintext over SSH. Still used for
 `claude-telegram`, which is workstations-only. Configure via

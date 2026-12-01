@@ -13,4 +13,6 @@ in {
   "claude-telegram.age".publicKeys = workstations;
   "chore-telegram.age".publicKeys = withServer;
   "zwave-js-keys.age".publicKeys = withServer;
+  # 1Password service account token, read by get-key (get-key.nix).
+  "op-service-account.age".publicKeys = withServer;
 }
