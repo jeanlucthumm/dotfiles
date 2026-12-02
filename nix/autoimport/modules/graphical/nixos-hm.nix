@@ -261,7 +261,7 @@
           settings = {
             markup = true;
             icons = true;
-            borderRadius = 10;
+            border-radius = 10;
             padding = "10";
           };
         };
