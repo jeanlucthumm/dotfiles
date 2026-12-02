@@ -45,3 +45,7 @@ Hard requirements — everything else is your call:
   copy the absolute path to the clipboard (`printf %s "$path" | pbcopy`), and say it is there.
 - `--live` (experimental): comments go to this session as they're written and you answer inline on the page. Read `live.md`.
 - If the user wants to share the explainer, make it public, or send a link to someone: read `sharing.md` (in this skill's directory).
+
+## Friction Notes
+
+- macOS `open` drops `?query` and `#hash` from `file://` URLs, so a `?live` link opened that way loads dormant and `#node` deep links land on root. Kitty clicks route around it (`smart-open-url` in `~/nix/.../graphical.nix`); from a shell use `osascript -e 'tell application "Google Chrome" to open location "<url>"'`, never `open`.
