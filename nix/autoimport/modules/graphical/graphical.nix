@@ -196,6 +196,8 @@ fp @ {
       # Slack's slack:// deep links need the workspace team ID, which isn't in
       # the permalink, so known workspaces are mapped here. The message param
       # is undocumented but verified working (docs only cover channel-level).
+      # `open` hands file:// URLs to apps as documents, dropping ?query and
+      # #fragment, so those go to the default browser as a URL (GURL event).
       smart-open-url = pkgs.writeShellScriptBin "smart-open-url" ''
         team_for() {
           case "$1" in
@@ -228,6 +230,18 @@ fp @ {
               ;;
             https://linear.review/*)
               /usr/bin/open "linear://review/''${url#https://linear.review/}"
+              continue
+              ;;
+            file://*[?#]*)
+              /usr/bin/osascript -l JavaScript -e '
+                function run(argv) {
+                  ObjC.import("AppKit");
+                  const ws = $.NSWorkspace.sharedWorkspace;
+                  const app = ws.URLForApplicationToOpenURL($.NSURL.URLWithString("https:"));
+                  const browser = Application($.NSBundle.bundleWithURL(app).bundleIdentifier.js);
+                  browser.includeStandardAdditions = true;
+                  browser.openLocation(argv[0]);
+                }' "$url"
               continue
               ;;
           esac
