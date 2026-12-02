@@ -30,24 +30,36 @@ Rewritten 2026-11 from first principles. The earlier version centred on secrets 
 
 ## Roots
 
-A root is an account that can take over other things while nothing else can recover it. An API key is not a root: lose it and you rotate it from the provider. Lose the provider account and there is nothing above it to rotate from.
+A breached box can use every login it holds, and the password manager is unlocked on the boxes, so everything in it counts as being on a box. That is accepted for almost every account. A root is an account I refuse to lose that way, so it is guarded by something that is never on a box: a hardware key or the phone.
 
-| Root | What falls with it |
+An account earns that only when both of these hold:
+
+1. Losing it for good is unacceptable, and nothing above it can recover it.
+2. The site asks for the factor again before a dangerous change, so the factor actually blocks it.
+
+| Root | Guarded by | What falls with it |
+|---|---|---|
+| Email, and the registrar of its domain | Hardware key or the phone | Password resets for most other accounts |
+| Password manager | Hardware key | Every login stored in it |
+| GitHub | Hardware key | The repos every machine builds from |
+| Apple account | The phone and other trusted devices | The phone, which is itself a factor |
+
+An API key is not a root: lose it and you rotate it from the provider.
+
+**Everything else** uses passkeys and passwords in the password manager.
+
+- Accounts that sign in through the email account, such as Tailscale and claude.ai, hold no login of their own, so they can't be locked away from me while the email account stands.
+- Sites an agent signs in to keep a password plus a one-time code, because an agent can't use a passkey stored in the password manager.
+
+For an account that matters but isn't a root, the fix depends on the fear:
+
+| Fear | Fix |
 |---|---|
-| Email, and the registrar of its domain | Password resets for most other accounts; Tailscale signs in through it |
-| GitHub | The repos every machine builds from |
-| Password manager | Every login stored in it |
-| claude.ai | Remote-control sessions on the server, plus the mail, calendar and Drive connectors |
-| Apple account | The phone, which is itself a root factor |
+| Locked out for good | A factor outside the box, or sign-in through the email account |
+| Data destroyed | A backup or export |
+| Data read from a live session | None, beyond keeping the box clean |
 
-| Tier | Guarded by |
-|---|---|
-| Roots | A hardware key or the phone. Never a passkey stored in the password manager. |
-| Everything else | Passkeys and passwords in the password manager |
-
-The password manager is unlocked on the boxes, so anything in it counts as being on a box, and a root whose passkey lived there would fall with the box. A hardware key's secret is never on any box. The phone runs neither packages nor coding agents, and it shows what is being approved.
-
-Sites an agent signs in to are the exception to passkeys: they keep a password plus a one-time code, because an agent can't use a passkey stored in the password manager.
+A hardware key's secret is never on any box. The phone runs neither packages nor coding agents, and it shows what is being approved.
 
 Each root has several independent factors, so losing any one thing still leaves a way in. Paper recovery codes cover losing everything at once.
 
@@ -117,7 +129,7 @@ Each kind handles one sort of untrusted input and lacks the other's power. The o
 The split is a guard rail enforced through agent settings, not a wall. It stops a misled agent. Hostile code on the same box runs as me regardless.
 
 - **Outward mail actions** (send, forward, trash) are denied unless a job needs them.
-- **Connectors follow the account.** Anything attached to claude.ai is available on every box signed in to it, which is one more reason claude.ai is a root.
+- **Connectors follow the account.** Anything attached to claude.ai is available on every box signed in to it, and no login factor changes that.
 - **The vault must stay data.** Obsidian runs plugin code, so its `.obsidian` folder syncs as a separate Syncthing folder that the server is not part of, and no plugin that executes note content is installed. Agents in the vault run on the server only.
 - **Package-heavy work belongs on the server**, which has no browser sessions.
 
@@ -153,3 +165,4 @@ Rotation is worked out on the day. Roots are what everything else is rotated fro
 | Secure Boot for the TPM unlock | Extra machinery against an attacker who is out of scope |
 | On-box intrusion monitoring | Noisy, and it runs on the box that isn't trusted |
 | Separate users per agent kind | The guard rail is enough for now |
+| A hardware key on every account | A key only helps where the site asks for it again before a dangerous change, and most don't |
