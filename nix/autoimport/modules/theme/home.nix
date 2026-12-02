@@ -44,7 +44,17 @@ fp @ {jlib, ...}: {
           # 'default' means no preference, i.e. defaultMode.
           key = "/org/gnome/desktop/interface/color-scheme";
           dconf = "${pkgs.dconf}/bin/dconf";
-        in {
+        in rec {
+          # Mako can't read the portal, so theme-toggle and mako's startup push
+          # the appearance to it as a mode (see services.mako.settings).
+          makoSync = pkgs.writeShellScript "mako-theme-sync" ''
+            case "$(${dconf} read ${key})" in
+              "'prefer-dark'") to=dark ;;
+              "'prefer-light'") to=light ;;
+              *) to=${defaultMode} ;;
+            esac
+            ${pkgs.mako}/bin/makoctl mode -r dark -r light -a "$to" > /dev/null
+          '';
           detect = ''
             match ((^${dconf} read ${key} | complete).stdout | str trim) {
               "'prefer-dark'" => "dark"
@@ -64,6 +74,7 @@ fp @ {jlib, ...}: {
               *) echo "usage: theme-toggle [dark|light]" >&2; exit 2 ;;
             esac
             ${dconf} write ${key} "'prefer-$to'"
+            ${lib.optionalString config.services.mako.enable "${makoSync} || true"}
           '';
         };
 
@@ -133,7 +144,24 @@ fp @ {jlib, ...}: {
         # light scheme its "light" variant is dark. opencode follows kitty
         # instead (see ailab.nix).
         opencode.enable = false;
+        # One polarity again: replaced by the per-mode sections below.
+        mako.colors.enable = false;
       };
+
+      # Same palette mapping as stylix's mako target, once per polarity. Mako
+      # sorts sections by name, so each mode's urgency borders follow its base.
+      services.mako.settings = lib.mkMerge (lib.mapAttrsToList (mode: m:
+        with (config.stylix.base16.mkSchemeAttrs m.base16).withHashtag; {
+          "mode=${mode}" = {
+            background-color = base00 + lib.toHexString (builtins.ceil (config.stylix.opacity.popups * 255));
+            border-color = base0D;
+            text-color = base05;
+            progress-color = "over ${base02}";
+          };
+          "mode=${mode} urgency=low".border-color = base03;
+          "mode=${mode} urgency=critical".border-color = base08;
+        })
+      modes);
 
       # Stylix's kitty target is off, so set the font here.
       programs.kitty.font = theme.fontCoding;
@@ -150,6 +178,13 @@ fp @ {jlib, ...}: {
         # Picked per prompt by the nushell hook below.
         "starship/dark.toml".source = starshipConfig "dark";
         "starship/light.toml".source = starshipConfig "light";
+        # Mako starts in mode "default", which matches no palette section.
+        "systemd/user/mako.service.d/theme.conf" = lib.mkIf config.services.mako.enable {
+          text = ''
+            [Service]
+            ExecStartPost=${appearance.makoSync}
+          '';
+        };
       };
 
       # Palette names used by graphical/starship.nix.
