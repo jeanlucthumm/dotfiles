@@ -27,3 +27,6 @@ Do a yadm add and commit pass
   bucket). Commits are signed with an `-sk` key, so `yadm commit` waits for a touch too, not
   just fetch and push. This is a ~/nix project command, so sessions in other repos can't invoke
   it; they read this file.
+- 2026-12-03: earlier passes leave commits unpushed (12 here), so scan `yadm log origin/master..HEAD -p`
+  too, not only the staged diff. The employer name is already in pushed history; what to scrub is
+  internal detail: security config (firewall skips, auth exemptions), internal PR or doc names, team names.
