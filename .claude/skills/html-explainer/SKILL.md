@@ -49,3 +49,4 @@ Hard requirements — everything else is your call:
 ## Friction Notes
 
 - macOS `open` drops `?query` and `#hash` from `file://` URLs, so a `?live` link opened that way loads dormant and `#node` deep links land on root. Kitty clicks route around it (`smart-open-url` in `~/nix/.../graphical.nix`); from a shell use `osascript -e 'tell application "Google Chrome" to open location "<url>"'`, never `open`.
+- JL's request (2026-12-01, reading an explainer live): a one-click "what?" button next to Send in the comment box that sends "what's that" for the highlighted text. Most of his live comments are exactly that question ("whats a frame", "what is a message", "whats this").
