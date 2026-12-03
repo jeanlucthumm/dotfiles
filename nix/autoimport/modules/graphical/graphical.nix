@@ -290,6 +290,9 @@ fp @ {
             "cmd+shift+r" = "set_tab_title";
             "cmd+h" = "previous_window";
             "cmd+l" = "next_window";
+            # Swap left/right panes: flips which side the tall layout's main
+            # column is on, so it works with more than two windows too.
+            "cmd+shift+s" = "layout_action mirror toggle";
             "cmd+enter" = "new_window_with_cwd";
           };
         };
