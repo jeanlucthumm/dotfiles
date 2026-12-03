@@ -88,6 +88,27 @@
       };
     };
 
+    # ~/data: personal data that lives only on the server (no repo, no other
+    # copy). Runs before sanoid's 14:15 snapshot, like the vault.
+    systemd.services.data-backup = {
+      description = "Backup ~/data to ZFS pool";
+      serviceConfig = {
+        Type = "oneshot";
+        User = "jeanluc";
+        Group = "users";
+        ExecStart = "${pkgs.rsync}/bin/rsync -a --delete /home/jeanluc/data/ /srv/backups/data/";
+      };
+    };
+
+    systemd.timers.data-backup = {
+      description = "Nightly ~/data backup";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnCalendar = "*-*-* 14:00:00";
+        Persistent = true;
+      };
+    };
+
     # Home Assistant backup
     systemd.services.homeassistant-backup = {
       description = "Backup Home Assistant data to ZFS pool";
@@ -149,6 +170,7 @@
     systemd.tmpfiles.rules = [
       "d /srv/backups/home 0755 jeanluc users -"
       "d /srv/backups/vault 0755 jeanluc users -"
+      "d /srv/backups/data 0700 jeanluc users -"
       "d /srv/backups/homeassistant 0755 root root -"
       "d /srv/backups/plex 0755 root root -"
       "d /srv/backups/openclaw 0755 root root -"
