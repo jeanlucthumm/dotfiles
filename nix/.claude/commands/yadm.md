@@ -15,3 +15,10 @@ Do a yadm add and commit pass
   conflicts. After resolving, grep for references the incoming commits added to anything a
   local commit renamed. Then `nix eval` each host's toplevel drvPath before pushing; a remote
   commit can break a host the other machine never evaluated.
+- 2026-12-02: `yadm status` hides untracked files (`status.showUntrackedFiles=no`), so new
+  skills and commands never show and passes missed some for months. List them with
+  `yadm status --short --untracked-files=normal -- nix .claude/skills .claude/commands .claude/agents .claude/mods`.
+  Skip `.claude/settings.json` (untracked on purpose) and `.claude/skills/synced/` (app sync
+  bucket). Commits are signed with an `-sk` key, so `yadm commit` waits for a touch too, not
+  just fetch and push. This is a ~/nix project command, so sessions in other repos can't invoke
+  it; they read this file.
