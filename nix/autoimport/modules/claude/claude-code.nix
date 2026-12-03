@@ -228,7 +228,10 @@ fp: {
       };
 
       # Mods are yadm-tracked in ~/.claude/mods, so every host has them.
-      jl.claude.pluginDirs = ["~/.claude/mods/self-compact"];
+      jl.claude.pluginDirs = [
+        "~/.claude/mods/self-compact"
+        "~/.claude/mods/quote-reply" # "+ quote" button: selection -> inline > quote in the draft
+      ];
 
       home.packages = [
         cfg.package
