@@ -30,3 +30,8 @@ Do a yadm add and commit pass
 - 2026-12-03: earlier passes leave commits unpushed (12 here), so scan `yadm log origin/master..HEAD -p`
   too, not only the staged diff. The employer name is already in pushed history; what to scrub is
   internal detail: security config (firewall skips, auth exemptions), internal PR or doc names, team names.
+- 2026-12-03: on macbook-work the remote is HTTPS (`https://www.github.com/...`), so pull and
+  push needed no YubiKey touch; check `yadm remote -v` before warning about one. A pull aborted
+  with "untracked working tree files would be overwritten": another machine had started tracking
+  a file that existed here untracked. Diff it against `yadm show origin/master:<path>`; if
+  identical, move it aside and pull again.
