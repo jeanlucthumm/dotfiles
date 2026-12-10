@@ -7,7 +7,7 @@ const PLUGIN = 'decision-panel'
 const TOOLS = {
   show: `mcp__${PLUGIN}__show`,
   edit: `mcp__${PLUGIN}__edit`,
-  resolve: `mcp__${PLUGIN}__resolve`,
+  close: `mcp__${PLUGIN}__close`,
   read: `mcp__${PLUGIN}__read`,
   focus: `mcp__${PLUGIN}__focus`,
 } as const
@@ -34,6 +34,8 @@ let bandId: string | undefined
 let nameCache: string | undefined
 // The open card, kept for the selection poll, which can't wait on state reads.
 let openCard: Decision | null = null
+// JL's latest prompt while cards were up: `close` keeps it with the card.
+let lastPrompt: { text: string; at: string } | undefined
 
 const pad = (n: number) => String(n).padStart(2, '0')
 // Local time, as JL reads it in the archive.
@@ -109,8 +111,10 @@ function archiveMarkdown(d: Decision, answer: string, note: string, at: string):
     '',
     '---',
     '',
-    `**Answer** (${at}): ${answer}`,
-    ...(note ? ['', note] : []),
+    `**Closed** ${at}`,
+    '',
+    answer,
+    ...(note ? ['', `**Note:** ${note}`] : []),
     '',
     '**Versions**',
     '',
@@ -396,7 +400,19 @@ const withCard = (p: Panel, id: string, fn: (d: Decision) => Decision): Panel =>
   queue: p.queue.map(d => (d.id === id ? fn(d) : d)),
 })
 
-async function resolveCard($: Api, id: string, answer: string, note: string) {
+// His words without the lines he quoted, short enough for a list.
+function gist(text: string): string {
+  const own = text
+    .split('\n')
+    .filter(l => !/^\s*>/.test(l))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return own.length > 120 ? `${own.slice(0, 119)}…` : own || '(only a quote)'
+}
+
+// `answer` goes in the archive whole; `summary` in the lists of latest answers.
+async function resolveCard($: Api, id: string, answer: string, summary: string, note: string) {
   const p0 = await read($, panel)
   const d = all(p0).find(x => x.id === id)
   if (!d) throw new Error(`no open or queued card "${id}"`)
@@ -406,7 +422,7 @@ async function resolveCard($: Api, id: string, answer: string, note: string) {
   await $.fs.write(file, archiveMarkdown(d, answer, note, at)).catch((err: unknown) => {
     file = `(not archived: ${String(err)})`
   })
-  const entry: ResolvedEntry = { id: d.id, title: d.title, answer, resolvedAt: at, file }
+  const entry: ResolvedEntry = { id: d.id, title: d.title, answer: summary, resolvedAt: at, file }
   const p1 = await update($, panel, p => {
     const wasCurrent = p.current?.id === id
     const queue = p.queue.filter(x => x.id !== id)
@@ -441,7 +457,7 @@ export const register: Register = on => {
       isDeferred: true,
       name: 'show',
       title: 'Decision panel: show',
-      searchHint: 'decision panel card for JL: show a decision, edit it in place, resolve it',
+      searchHint: 'decision panel card for JL: show a decision, edit it in place, close it',
       whenToUse: 'JL asked for a decision card: he ran /background-decisions or said to put it in the panel.',
       description:
         "Put a decision for JL in his decision panel: a card above his prompt that stays put while the chat scrolls. " +
@@ -529,22 +545,23 @@ export const register: Register = on => {
     })
     await $.tool.register({
       isDeferred: true,
-      name: 'resolve',
-      title: 'Decision panel: resolve',
-      searchHint: "decision panel: record JL's answer and bring up the next card",
-      whenToUse: "JL answered the question on the decision card above his prompt.",
+      name: 'close',
+      title: 'Decision panel: close',
+      searchHint: 'decision panel: close the card JL settled and bring up the next one',
+      whenToUse: 'JL settled the decision card above his prompt in chat: yes, no, the changes he wants, or dropping it.',
       description:
-        "Record JL's answer to a decision card and archive it as a markdown file he can look back at; the next queued " +
-        'card takes its place. Call it once he has answered the card\'s question (yes, no, or the changes he wants), ' +
-        'with his answer in his own words, then act on the answer.',
+        'Close a decision card once JL has settled it in chat: yes, no, the changes he wants, or dropping it. The ' +
+        'final card is archived as a markdown file with his latest message attached automatically, so do not restate ' +
+        'his answer; the next queued card takes its place. Then act on his answer.',
       inputSchema: {
         type: 'object',
         properties: {
           id: { type: 'string', description: 'The card; default the open one' },
-          answer: { type: 'string', description: 'His answer, in his words' },
-          note: { type: 'string', description: 'Optional: anything the archive should keep beside it (conditions, follow-ups)' },
+          note: {
+            type: 'string',
+            description: 'Optional: what the archive should keep beside his message (conditions, follow-ups, or his answer when it came from elsewhere)',
+          },
         },
-        required: ['answer'],
       },
     })
     await $.tool.register({
@@ -570,7 +587,7 @@ export const register: Register = on => {
       description:
         "Bring a queued decision card up in JL's panel now. The open card goes back to the front of the queue, " +
         'unanswered and with its versions kept, and comes up again once this one is answered. Use it when he takes ' +
-        `the cards in another order; ${TOOLS.resolve} is only for his answers. ${TOOLS.read} lists the queue with ` +
+        `the cards in another order; ${TOOLS.close} is only for cards he has settled. ${TOOLS.read} lists the queue with ` +
         'the numbers the panel shows ("Decision 5 of 6").',
       inputSchema: {
         type: 'object',
@@ -646,6 +663,8 @@ export const register: Register = on => {
       return { result: `Card "${d.id}" is now v${version}. Reply in chat with just "·".` }
     }
 
+    // A first card after an empty panel: no earlier message of his settles it.
+    if (all(p0).length === 0) lastPrompt = undefined
     const taken = new Set([...all(p0).map(d => d.id), ...p0.resolved.map(r => r.id)])
     let id = slug(title)
     for (let n = 2; taken.has(id); n++) id = `${slug(title)}-${n}`
@@ -706,18 +725,20 @@ export const register: Register = on => {
     }
   })
 
-  on('tool.call', { tool: TOOLS.resolve }, async ($, e) => {
-    const a = e as unknown as { id?: unknown; answer?: unknown; note?: unknown }
-    const answer = str(a.answer)
-    if (!answer) return { deny: 'answer is required: his answer, in his words' }
+  on('tool.call', { tool: TOOLS.close }, async ($, e) => {
+    const a = e as unknown as { id?: unknown; note?: unknown }
+    const note = str(a.note)
     const p0 = await read($, panel)
     const id = str(a.id) || p0.current?.id || ''
     if (!id) return { deny: 'No card is open' }
+    const said = lastPrompt
+    if (!said && !note) return { deny: 'No message of his was seen while cards were up: give his answer in note' }
+    const answer = said ? `JL's latest message (${said.at}):\n\n${said.text}` : "No message of JL's was seen while cards were up."
     try {
-      const { entry, next } = await resolveCard($, id, answer, str(a.note))
+      const { entry, next } = await resolveCard($, id, answer, said ? gist(said.text) : note, note)
       return {
         result:
-          `Resolved "${entry.title}": ${answer}. Archived to ${entry.file}. ` +
+          `Closed "${entry.title}", archived to ${entry.file}${said ? ' with his latest message' : ''}. ` +
           (next
             ? `Next card up: "${next.title}" (${next.id}). Act on his answer; when you reply, one line can point at the next card.`
             : 'The queue is empty, so the panel is gone. Act on his answer.'),
@@ -807,6 +828,7 @@ export const register: Register = on => {
     await dropSelection($)
     if (e.command) return next(e)
     const p = await read($, panel)
+    lastPrompt = all(p).length > 0 ? { text: e.text, at: stamp() } : undefined
     const d = p.current
     if (!d) return next(e)
     if (d.seen < d.version) {
@@ -823,7 +845,8 @@ export const register: Register = on => {
       `A question about the card: answer by improving the card with ${TOOLS.edit} (rewrite the part he asked about so ` +
         'the question no longer needs asking), then reply in chat with just "·". Answer in chat only what does not belong ' +
         'on the card, or when he asks for a chat answer.',
-      `His answer to the card's question (yes, no, or what to change): act on it and record it with ${TOOLS.resolve}.`,
+      `His answer to the card's question (yes, no, or what to change): act on it and close the card with ${TOOLS.close}, ` +
+        'which keeps this message with it.',
       `If his message is about something else, ignore this note. Tools not loaded yet: ToolSearch "${SELECT}".`,
     ].join('\n')
     return next({ ...e, context: [...(e.context ?? []), note] })
@@ -851,7 +874,7 @@ export const register: Register = on => {
       await dropSelection($)
       const cur = (await read($, panel)).current
       if (!cur) return
-      const { next: up } = await resolveCard($, cur.id, 'yes (pressed Yes in the panel)', '')
+      const { next: up } = await resolveCard($, cur.id, 'JL pressed Yes in the panel.', 'yes (pressed Yes in the panel)', '')
       // From a press, prompt.submit resolves only once the session is idle, so
       // awaiting it during a turn ran the press past its 10 s budget. The call
       // is made here, in the press, which is what its consent needs.
@@ -859,7 +882,7 @@ export const register: Register = on => {
         .submit({
           text:
             `JL pressed Yes on decision "${cur.title}" (${cur.id}) in the decision panel, answering "${cur.question}". ` +
-            `It is resolved and archived; act on it as approved.${up ? ` Next card up: "${up.title}".` : ''}`,
+            `It is closed and archived; act on it as approved.${up ? ` Next card up: "${up.title}".` : ''}`,
           consent: 'Pressed Yes in the decision panel',
         })
         .catch((err: unknown) => $.ui.toast(`decision-panel: Yes was recorded, but telling the agent failed (${String(err)})`))

@@ -6,10 +6,12 @@ instead of the answer landing in a new chat message. He answers yes or no, the c
 archived, and the next queued card takes its place. JL, after five cards in a day
 (2026-12-10): "this is a major improvement on decision making workflow".
 
-- Agent tools (deferred): `mcp__decision-panel__show`, `__edit`, `__resolve`, `__read`, `__focus`.
+- Agent tools (deferred): `mcp__decision-panel__show`, `__edit`, `__close`, `__read`, `__focus`.
   A card goes up only when JL asks (`/background-decisions`, "put it in the panel");
   discussion-type calls stay in chat. `focus` brings a queued card up now ("let me do
-  decision 5 first"); the open one goes back to the front of the queue, unanswered.
+  decision 5 first"); the open one goes back to the front of the queue, unanswered. `close`
+  archives a card JL settled in chat, with his latest message attached by the mod, so the
+  agent never retypes his answer (an optional note keeps conditions and follow-ups).
 - Asking: select text anywhere (fullscreen) and type: the first keystroke quotes the
   selection ahead of what you typed, once. This mod does it for every selection, not just
   the card's, because only it knows when the card's band moves. ⌥q (the quote-reply mod)
@@ -52,6 +54,8 @@ that copy before the session restarts, or two plugins named decision-panel load.
 - 2026-12-09: `prompt.change` doesn't fire on keystrokes and can't rewrite; `prompt.edit` does both.
 - 2026-12-10: No way to reorder the queue or defer the open card (the workaround resolved a
   card with a non-answer). Added `focus`.
+- 2026-12-10: `resolve` made the agent retype an answer JL had just given in chat ("what's the
+  point of the resolve if I already message you"). Now `close`, which attaches his message.
 - 2026-12-10: Yes awaited `$.prompt.submit`, which from a press resolves only once the
   session is idle: a press during a turn ran past the hook's 10 s budget. It no longer awaits.
 - Card content problems (live status on cards, oversized glosses) are logged in the

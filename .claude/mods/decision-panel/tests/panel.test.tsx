@@ -98,7 +98,7 @@ function engine(on: On) {
 
 const tool = (name: string) => `mcp__decision-panel__${name}`
 
-test('a decision shows, is improved in place, and is resolved', async ($, on) => {
+test('a decision shows, is improved in place, and is closed', async ($, on) => {
   const { files } = engine(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
@@ -152,10 +152,20 @@ test('a decision shows, is improved in place, and is resolved', async ($, on) =>
   } as never)
   expect(JSON.stringify(bad)).toContain('old text not found')
 
-  const resolved = await $.tool.call({ tool: tool('resolve'), answer: 'yes, ship all five' } as never)
-  expect(JSON.stringify(resolved)).toContain('Next card up: \\"Second decision\\"')
+  // He settles it in chat; close keeps his message without the agent retyping it.
+  await $.prompt.submit({
+    text: '> Ship them as written?\n\nyes, ship all five',
+    wait: false,
+    origin: { kind: 'composer' },
+  })
+  const closed = await $.tool.call({ tool: tool('close'), note: 'line 4 waits for the store review' } as never)
+  expect(JSON.stringify(closed)).toContain('with his latest message')
+  expect(JSON.stringify(closed)).toContain('Next card up: \\"Second decision\\"')
   const archive = Object.entries(files).find(([path]) => path.includes('/decided/'))
-  expect(archive?.[1]).toContain('**Answer**')
+  expect(archive?.[1]).toContain('**Closed**')
+  expect(archive?.[1]).toContain('> Ship them as written?\n\nyes, ship all five')
+  expect(archive?.[1]).toContain('**Note:** line 4 waits for the store review')
+  expect(JSON.stringify(await $.tool.call({ tool: tool('read') } as never))).toContain(': yes, ship all five (')
   expect(archive?.[1]).toContain('yes, ship all five')
   expect(archive?.[1]).toContain('reviewed `statsig/` manifests')
 
@@ -168,7 +178,7 @@ test('a decision shows, is improved in place, and is resolved', async ($, on) =>
   expect(saved?.[1]).toContain('Second decision')
 })
 
-test('Yes in the panel resolves the card and tells the agent', async ($, on) => {
+test('Yes in the panel closes the card and tells the agent', async ($, on) => {
   const { submitted } = engine(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: tool('show'), ...DECISION_2 } as never)
@@ -484,7 +494,9 @@ test('focus brings a queued card up; the open one comes up next', async ($, on) 
 
   // Unknown ids are refused; answering it brings the first card back, edits kept.
   expect(JSON.stringify(await $.tool.call({ tool: tool('focus'), id: 'nope' } as never))).toContain('No queued card')
-  await $.tool.call({ tool: tool('resolve'), answer: 'no' } as never)
+  // With no message of his seen, close needs his answer in the note.
+  expect(JSON.stringify(await $.tool.call({ tool: tool('close') } as never))).toContain('give his answer in note')
+  await $.tool.call({ tool: tool('close'), note: 'no (said in another session)' } as never)
   const back = JSON.stringify(await $.tool.call({ tool: tool('read') } as never))
   expect(back).toContain('# Card one')
   expect(back).toContain('v2')
