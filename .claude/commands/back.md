@@ -1,0 +1,1 @@
+Shifting focus back to hub now. Send the hub that routed me here one message: "JL back", then each outcome from this stretch in one line: what I decided, what you're doing about it, and anything still open with me. Then confirm here in one line.
