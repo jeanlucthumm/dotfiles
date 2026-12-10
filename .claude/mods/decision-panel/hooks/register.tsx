@@ -168,9 +168,17 @@ function firstChangedKey(d: Decision): string | undefined {
 // Nothing fires when the person selects text, so a poll reads the selection.
 // A selection is acted on once it has held still for two polls (a drag in
 // progress keeps changing), and once only, until the selection is gone.
+//
+// While a turn runs the chat scrolls, and the engine slides a selection made
+// in the band along with it: what it reads back is a fragment of another row.
+// So a selection seen while the session is busy, or first seen less than
+// SETTLE_MS after it was, is never quoted; ⌥q is the way then.
 const POLL_MS = 250
+const SETTLE_MS = 1000
 let seenSelection: string | undefined
+let seenAt = 0
 let handledSelection: string | undefined
+let lastBusyAt = Number.NEGATIVE_INFINITY
 
 // A selection the transcript doesn't hold is from the card when its text is:
 // short ones appear in it whole, longer ones share most of their three-word
@@ -204,12 +212,20 @@ async function pollSelection($: Api) {
     seenSelection = handledSelection = undefined
     return
   }
+  const now = await $.clock.now()
+  if ((await $.session.info()).state?.status === 'busy') {
+    lastBusyAt = now
+    handledSelection = text
+    return
+  }
   if (text === handledSelection) return
   if (text !== seenSelection) {
     seenSelection = text
+    seenAt = now
     return
   }
   handledSelection = text
+  if (seenAt - lastBusyAt < SETTLE_MS) return
   const d = (await read($, panel)).current
   if (!d || sel.requestId !== undefined || !isFromCard(text, d)) return
   const box = await $.prompt.read()
@@ -762,7 +778,9 @@ export const register: Register = on => {
           <Button key="yes" label="Yes" variant="primary" onPress={yes} />
           {p.queue.length > 0 ? <Button key="later" label="Later" onPress={later} /> : null}
           <Text dimColor wrap="truncate-end">
-            select a line to quote it, then ask: the card gets fixed
+            {e.props.isWorking
+              ? 'while the chat moves, select a line and press ⌥q to quote it'
+              : 'select a line to quote it, then ask: the card gets fixed'}
           </Text>
         </Box>
       </Box>

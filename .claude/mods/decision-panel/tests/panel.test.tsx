@@ -76,13 +76,16 @@ function engine(on: On) {
   })
   // Timers wait until a test moves this clock.
   const clock = mock.clock(on)
+  // Whether a turn runs, as $.session.info() reports it.
+  const session = { status: 'idle' as 'idle' | 'busy' }
+  on('session.info', () => ({ value: { state: { status: session.status } } as never }))
   on('ui.scroll', () => ({}))
   on('ui.toast', () => ({ value: undefined }))
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)
     return { text: e.text, context: e.context }
   })
-  return { files, submitted, clock }
+  return { files, submitted, clock, session }
 }
 
 const tool = (name: string) => `mcp__decision-panel__${name}`
@@ -225,4 +228,46 @@ test('a selection inside the card is quoted at once, and nothing else is', async
   selection = { text: 'Each line is a one-line constant, so edits are cheap until we submit.' }
   await clock.advance(1000)
   expect(filled).toHaveLength(1)
+})
+
+test('a selection made while the chat streams is never quoted; a fresh one after is', async ($, on) => {
+  const { clock, session } = engine(on)
+  let selection: { text: string } | undefined
+  const filled: string[] = []
+  on('ui.selection', () => ({ value: selection }))
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+    return { isFilled: true }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
+
+  // He selects a card line while a turn streams output: the engine slides the
+  // selection with the chat, so what it reads back drifts, then holds.
+  session.status = 'busy'
+  const drift = [
+    'Each line is a one-line constant, so edits are cheap until we submit.',
+    'ach line is a one-line constant, so edits are cheap until we submit. A',
+    'h line is a one-line constant, so edits are cheap until we submit. Aft',
+  ]
+  for (const text of drift) {
+    selection = { text }
+    await clock.advance(250)
+  }
+  await clock.advance(1000)
+  expect(filled).toEqual([])
+
+  // The turn ends; its last rows slide the selection once more, then it holds.
+  session.status = 'idle'
+  selection = { text: 'line is a one-line constant, so edits are cheap until we submit. After' }
+  await clock.advance(2000)
+  expect(filled).toEqual([])
+
+  // A fresh selection once the chat is still is quoted as drawn.
+  selection = undefined
+  await clock.advance(1500)
+  selection = { text: "Tomorrow's ChatGPT run exercises lines 1 to 3." }
+  await clock.advance(500)
+  expect(filled).toEqual(["> Tomorrow's ChatGPT run exercises lines 1 to 3.\n\n"])
 })
