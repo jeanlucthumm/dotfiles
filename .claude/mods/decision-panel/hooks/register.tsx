@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface as Api, PromptEditInput, Register } from 'claude-code'
+import type { EngineInterface as Api, PromptEditInput, Register, UiSelection } from 'claude-code'
 
 import type { Decision, Panel, ResolvedEntry, Section } from '../types'
 
@@ -9,6 +9,7 @@ const TOOLS = {
   edit: `mcp__${PLUGIN}__edit`,
   resolve: `mcp__${PLUGIN}__resolve`,
   read: `mcp__${PLUGIN}__read`,
+  focus: `mcp__${PLUGIN}__focus`,
 } as const
 const SELECT = `select:${Object.values(TOOLS).join(',')}`
 
@@ -31,8 +32,8 @@ const LABEL: Record<string, string> = { ...TITLES, title: 'title', question: 'qu
 // The band's id, as the last draw saw it, for scrolling to what changed.
 let bandId: string | undefined
 let nameCache: string | undefined
-// Whether a card is open, kept so the selection poll costs nothing without one.
-let hasCard = false
+// The open card, kept for the selection poll, which can't wait on state reads.
+let openCard: Decision | null = null
 
 const pad = (n: number) => String(n).padStart(2, '0')
 // Local time, as JL reads it in the archive.
@@ -82,7 +83,7 @@ async function sessionName($: Api): Promise<string> {
 }
 
 async function save($: Api, p: Panel) {
-  hasCard = p.current !== null
+  openCard = p.current
   try {
     await $.fs.write(await sessionFile($), JSON.stringify(p, null, 1))
   } catch (err) {
@@ -163,26 +164,35 @@ function firstChangedKey(d: Decision): string | undefined {
   return part === undefined ? undefined : `part:${part}`
 }
 
-// ---------- a selection inside the card is quoted at the next keystroke ----------
+// ---------- a selection is quoted at the next keystroke ----------
 
-// No event marks the end of a mouse selection, so the quote waits for the
-// person's first keystroke or paste after it (prompt.edit) and goes in ahead
-// of what they typed. A poll only tracks whether the selection is new.
+// Typing with text selected quotes it: no event marks the end of a mouse
+// selection, so the quote waits for the person's first keystroke or paste
+// after it (prompt.edit) and goes in ahead of what they typed. Each selection
+// is quoted once. A poll tracks when the selection changes.
 //
-// The engine keeps a selection as screen cells and reads back whatever is drawn
-// there now. The band moves whenever the prompt box changes (a quote, typing,
-// ⌥q), a turn's output changes the rows above the prompt, or the band redraws
-// or scrolls; after a move the same cells read other card text. Each of those
-// stamps `lastMoveAt`. A change of the selection's text with a move since the
-// previous poll (less the time a move takes to be drawn) is the band moving:
-// it marks the selection used, and nothing is quoted until the person selects
-// anew or the selection clears. Each selection is quoted once.
+// A selection in a transcript row (it has a requestId) keeps its text while
+// output streams and the prompt grows: the engine anchors it to the row. Any
+// other is screen cells read back as drawn now, and the decision card's band
+// moves: when the prompt box changes size, the band redraws to another
+// layout or scrolls, or a turn's output is under way. After a move the same
+// cells read other text. Each move stamps `lastMoveAt`; a change of such a
+// selection's text with a move since the previous poll (less the time a move
+// takes to be drawn) is the band moving, not the person: it marks the
+// selection used until they select anew or it clears.
+//
+// The engine also keeps a selection after a click hides its highlight, and
+// through the turn of the prompt it went with: a prompt of the person's, or a
+// press on the card, marks the selection then present used.
 const POLL_MS = 250
 const DRAW_LAG_MS = 100
 let lastMoveAt = Number.NEGATIVE_INFINITY
 let lastPollAt = Number.NEGATIVE_INFINITY
 let seenSelection: string | undefined
+let seenFromCard = false
 let usedSelection = false
+// The band's layout as last drawn: a new one is a move.
+let bandLayout: string | undefined
 
 const movedSince = (t: number) => lastMoveAt >= t - DRAW_LAG_MS
 const noteMove = async ($: Api) => {
@@ -191,13 +201,13 @@ const noteMove = async ($: Api) => {
 
 function forgetSelection() {
   seenSelection = undefined
+  seenFromCard = false
   usedSelection = false
 }
 
-// A selection the transcript doesn't hold is from the card when its text is:
-// short ones appear in it whole, longer ones share most of their three-word
-// runs with it (the drawn text has no markdown marks and may hold the band's
-// own labels).
+// Card text, as the band draws it: short selections appear in it whole,
+// longer ones share most of their three-word runs with it (the drawn text has
+// no markdown marks and may hold the band's own labels).
 function isFromCard(text: string, d: Decision): boolean {
   const hay = norm([d.title, ...d.sections.map(s => `${s.title} ${s.body}`), d.question].join(' '))
   const words = norm(text).split(' ').filter(Boolean)
@@ -214,43 +224,56 @@ function quoteAhead(draft: string, start: number, text: string): string {
   return `${lead}${text.replace(/^/gm, '> ')}\n\n`
 }
 
+// Takes in the selection as read now; `since` is when it was last read.
+async function observe($: Api, sel: UiSelection, text: string, since: number) {
+  const inRow = sel.requestId !== undefined
+  const fromCard = !inRow && openCard !== null && isFromCard(text, openCard)
+  if (!inRow && (fromCard || seenFromCard) && (await $.session.info()).state?.status === 'busy') {
+    // A turn's output moves the band: card cells can't be trusted.
+    lastMoveAt = await $.clock.now()
+    seenSelection = text
+    seenFromCard = fromCard
+    usedSelection = true
+    return
+  }
+  if (text === seenSelection) return
+  usedSelection = !inRow && seenSelection !== undefined && movedSince(since)
+  seenSelection = text
+  seenFromCard = fromCard
+}
+
 async function pollSelection($: Api) {
-  if (!hasCard) return forgetSelection()
   const now = await $.clock.now()
   const previous = lastPollAt
   lastPollAt = now
   const sel = await $.ui.selection()
   const text = sel?.text.trim()
-  // Nothing selected, or a transcript row (the band's moves don't touch those):
-  // the next selection in the band is a new one.
-  if (!sel || !text || sel.requestId !== undefined) return forgetSelection()
-  if ((await $.session.info()).state?.status === 'busy') {
-    // A turn's output moves the band: nothing selected now can be trusted.
-    lastMoveAt = now
-    seenSelection = text
-    usedSelection = true
-    return
-  }
-  if (text !== seenSelection) {
-    if (seenSelection !== undefined) usedSelection = movedSince(previous)
-    seenSelection = text
-  }
+  if (!sel || !text) return forgetSelection()
+  await observe($, sel, text, previous)
 }
 
-// The edit with the selection's quote ahead of what was typed, when there is a
-// card selection not yet used; else the edit as it came.
+// The selection present now is not to be quoted: it went with a prompt, or a
+// press on the card took its highlight down.
+async function dropSelection($: Api) {
+  const text = (await $.ui.selection())?.text.trim()
+  if (!text) return
+  if (text !== seenSelection) seenFromCard = openCard !== null && isFromCard(text, openCard)
+  seenSelection = text
+  usedSelection = true
+}
+
+// The edit with the selection's quote ahead of what was typed, when there is
+// a selection not yet used; else the edit as it came.
 async function withQuote($: Api, e: PromptEditInput): Promise<PromptEditInput> {
-  if (!hasCard || usedSelection || e.inputText === '') return e
+  if (e.inputText === '') return e
   const sel = await $.ui.selection()
   const text = sel?.text.trim()
-  if (!sel || !text || sel.requestId !== undefined) return e
-  // A text the poll hasn't seen, with a move since it looked: the band moved
-  // under the old selection.
-  const moved = text !== seenSelection && movedSince(lastPollAt)
+  if (!sel || !text) return e
+  await observe($, sel, text, lastPollAt)
+  if (usedSelection) return e
   usedSelection = true
-  seenSelection = text
-  const d = (await read($, panel)).current
-  if (moved || !d || !isFromCard(text, d) || norm(e.text).includes(norm(text))) return e
+  // Already in the draft (⌥q put it there) or in what was pasted.
+  if (norm(e.text).includes(norm(text)) || norm(e.inputText).includes(norm(text))) return e
   return { ...e, inputText: `${quoteAhead(e.text, e.start, text)}${e.inputText}` }
 }
 
@@ -538,6 +561,23 @@ export const register: Register = on => {
         properties: { id: { type: 'string', description: 'A card id; default the open one' } },
       },
     })
+    await $.tool.register({
+      isDeferred: true,
+      name: 'focus',
+      title: 'Decision panel: focus',
+      searchHint: 'decision panel: bring a queued card up now; the open one waits next',
+      whenToUse: 'JL wants a queued decision card up now, ahead of the open one ("let me do decision 5 first").',
+      description:
+        "Bring a queued decision card up in JL's panel now. The open card goes back to the front of the queue, " +
+        'unanswered and with its versions kept, and comes up again once this one is answered. Use it when he takes ' +
+        `the cards in another order; ${TOOLS.resolve} is only for his answers. ${TOOLS.read} lists the queue with ` +
+        'the numbers the panel shows ("Decision 5 of 6").',
+      inputSchema: {
+        type: 'object',
+        properties: { id: { type: 'string', description: 'The queued card to bring up' } },
+        required: ['id'],
+      },
+    })
     await $.command.register({
       name: 'decisions',
       description: 'The decision panel: the open card, the queue and the latest answers',
@@ -553,7 +593,7 @@ export const register: Register = on => {
         // nothing saved for this session
       }
     }
-    hasCard = (await read($, panel)).current !== null
+    openCard = (await read($, panel)).current
     $.clock.every(POLL_MS, () => void pollSelection($).catch(() => {}))
 
     return next(e)
@@ -692,36 +732,57 @@ export const register: Register = on => {
     const p = await read($, panel)
     const id = str(a.id) || p.current?.id || ''
     const d = all(p).find(x => x.id === id)
-    const queue = p.queue.map(x => `- ${x.id}: ${x.title}`).join('\n') || '(none)'
+    const queue = p.queue.map((x, i) => `- Decision ${p.done + 2 + i}: ${x.id}: ${x.title}`).join('\n') || '(none)'
     const latest = p.resolved
       .slice(-5)
       .map(r => `- ${r.id}: ${r.answer} (${r.resolvedAt})`)
       .join('\n') || '(none)'
-    const card = d ? cardMarkdown(d, true) : 'No card is open.'
+    const card = d ? `${d.id === p.current?.id ? `Open: Decision ${p.done + 1}\n\n` : ''}${cardMarkdown(d, true)}` : 'No card is open.'
     return { result: `${card}\n\n---\nQueued:\n${queue}\n\nLatest answers:\n${latest}` }
   })
 
+  on('tool.call', { tool: TOOLS.focus }, async ($, e) => {
+    const id = str((e as unknown as { id?: unknown }).id)
+    const p0 = await read($, panel)
+    if (p0.current?.id === id) return { result: `"${id}" is already the open card.` }
+    const up = p0.queue.find(d => d.id === id)
+    if (!up) return { deny: `No queued card "${id}"; queued: ${p0.queue.map(d => d.id).join(', ') || 'none'}` }
+    const p1 = await update($, panel, p => {
+      const rest = p.queue.filter(d => d.id !== id)
+      const card = p.queue.find(d => d.id === id)
+      return card ? { ...p, current: card, queue: p.current ? [p.current, ...rest] : rest } : p
+    })
+    await save($, p1)
+    scrollTo($, 'start')
+    return {
+      result:
+        `"${up.title}" is up now` +
+        (p0.current ? `; "${p0.current.title}" comes up next, after it is answered.` : '.') +
+        ' Reply in chat with one line naming it.',
+    }
+  })
+
   on('ui.scroll', async ($, e, next) => {
-    if (hasCard && e.component === 'AbovePrompt') await noteMove($)
+    if (e.component === 'AbovePrompt') await noteMove($)
     return next(e)
   })
 
-  // A card selection is quoted at the first keystroke or paste after it, ahead
-  // of what was typed. ⌥q fills the box without an edit, so it never lands
-  // here, and its quote in the draft keeps this one out. Every edit may move
-  // the band, so it is stamped once the selection was looked at.
+  // A selection is quoted at the first keystroke or paste after it, ahead of
+  // what was typed. ⌥q fills the box without an edit, so it never lands here,
+  // and its quote in the draft keeps this one out. Every edit may move the
+  // band, so it is stamped once the selection was looked at.
   on('prompt.edit', async ($, e, next) => {
     const isChange = e.inputText !== '' || e.start !== e.end
     try {
       return await next(await withQuote($, e))
     } finally {
-      if (isChange && hasCard) await noteMove($)
+      if (isChange) await noteMove($)
     }
   }).catch(($, e, next) => next(e))
 
   // A fill (⌥q, a plugin), a clear, a recalled entry: the box changed size.
   on('prompt.change', async ($, e, next) => {
-    if (hasCard) await noteMove($)
+    await noteMove($)
     return next(e)
   })
 
@@ -741,7 +802,10 @@ export const register: Register = on => {
   // While a card is open, every prompt of his carries a short note: what the
   // card is, which part he quoted, and that the card is where answers go.
   on('prompt.submit', async ($, e, next) => {
-    if (e.command || e.isMeta || !isPersonsOwn(e.origin.kind)) return next(e)
+    if (e.isMeta || !isPersonsOwn(e.origin.kind)) return next(e)
+    // The selection outlives the prompt it went with, through its turn.
+    await dropSelection($)
+    if (e.command) return next(e)
     const p = await read($, panel)
     const d = p.current
     if (!d) return next(e)
@@ -769,26 +833,39 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e)
     const p = await read($, panel)
     const d = p.current
+    const layout = d
+      ? [d.id, d.version, p.done, p.queue.length, e.props.isWorking, e.props.maxRows, e.props.bodyColumns, e.props.scroll.offset].join(':')
+      : undefined
+    if (layout !== bandLayout) {
+      bandLayout = layout
+      await noteMove($)
+    }
     if (!d) return next(e)
     bandId = e.requestId
-    await noteMove($)
 
     const { Box, Button, Markdown, Text } = $.ui.resolve(e)
     // No change marks: JL tells what changed by reading. Changes are in the version history.
     const n = p.done + 1 + p.queue.length
 
     const yes = async () => {
+      await dropSelection($)
       const cur = (await read($, panel)).current
       if (!cur) return
       const { next: up } = await resolveCard($, cur.id, 'yes (pressed Yes in the panel)', '')
-      await $.prompt.submit({
-        text:
-          `JL pressed Yes on decision "${cur.title}" (${cur.id}) in the decision panel, answering "${cur.question}". ` +
-          `It is resolved and archived; act on it as approved.${up ? ` Next card up: "${up.title}".` : ''}`,
-        consent: 'Pressed Yes in the decision panel',
-      })
+      // From a press, prompt.submit resolves only once the session is idle, so
+      // awaiting it during a turn ran the press past its 10 s budget. The call
+      // is made here, in the press, which is what its consent needs.
+      void $.prompt
+        .submit({
+          text:
+            `JL pressed Yes on decision "${cur.title}" (${cur.id}) in the decision panel, answering "${cur.question}". ` +
+            `It is resolved and archived; act on it as approved.${up ? ` Next card up: "${up.title}".` : ''}`,
+          consent: 'Pressed Yes in the decision panel',
+        })
+        .catch((err: unknown) => $.ui.toast(`decision-panel: Yes was recorded, but telling the agent failed (${String(err)})`))
     }
     const later = async () => {
+      await dropSelection($)
       const p1 = await update($, panel, x => {
         const [up, ...rest] = x.queue
         return x.current && up ? { ...x, current: up, queue: [...rest, x.current] } : x

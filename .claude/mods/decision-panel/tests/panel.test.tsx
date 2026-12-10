@@ -60,8 +60,13 @@ const DECISION_2 = {
   question: 'Do it?',
 }
 
+// What the person has selected, as $.ui.selection() reports it.
+let selection: { text: string; requestId?: string } | undefined
+
 // Everything the engine answers beneath the plugin, with the files it writes.
 function engine(on: On) {
+  selection = undefined
+  on('ui.selection', () => ({ value: selection }))
   const files: Record<string, string> = {}
   const submitted: string[] = []
   on('tool.register', (_, e) => ({ value: { tool: `mcp__decision-panel__${e.name}` } }))
@@ -84,6 +89,8 @@ function engine(on: On) {
   on('ui.toast', () => ({ value: undefined }))
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)
+    // A plugin's prompt waits for idle before it enters, as the engine's does.
+    if (e.origin.kind === 'plugin' && session.status === 'busy') return new Promise<never>(() => {})
     return { text: e.text, context: e.context }
   })
   return { files, submitted, clock, session }
@@ -203,8 +210,6 @@ type Raises = {
 function promptBox($: Engine, on: On) {
   const prompt = $.prompt as unknown as Raises
   const draft = { text: '', cursor: 0 }
-  let selection: { text: string; requestId?: string } | undefined
-  on('ui.selection', () => ({ value: selection }))
   on('prompt.read', () => ({ value: { ...draft } }))
   on('prompt.change', (_, e) => ({ text: e.text }))
   on('prompt.edit', (_, e) => ({
@@ -239,44 +244,53 @@ function promptBox($: Engine, on: On) {
 
 const LINE = 'Each line is a one-line constant, so edits are cheap until we submit.'
 
-test('a card selection is quoted at the first keystroke, ahead of it; nothing else is', async ($, on) => {
+test('any selection is quoted at the first keystroke, ahead of it, once', async ($, on) => {
   const { clock } = engine(on)
   const box = promptBox($, on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
 
   // No selection: typing is typing.
   await box.type('h')
   expect(box.draft.text).toBe('h')
 
-  // The same words in a transcript row, or text that isn't on the card: no quote.
-  box.select('Ship these five as written, or edit some first.', 'msg-1')
+  // A transcript row, with no card open: quoted on its own paragraph, once.
+  box.select('the build then added the new lines below', 'msg-1')
   await clock.advance(500)
   await box.type('m')
+  await box.type('m')
+  expect(box.draft.text).toBe('h\n\n> the build then added the new lines below\n\nmm')
+
+  // Text from anywhere else on the screen: the same.
+  box.draft.text = ''
+  box.draft.cursor = 0
+  await clock.advance(500)
   box.select('a line from somewhere else on the screen')
   await clock.advance(500)
-  await box.type(' ')
-  expect(box.draft.text).toBe('hm ')
+  await box.type('w')
+  expect(box.draft.text).toBe('> a line from somewhere else on the screen\n\nw')
 
-  // A line of the card, as drawn (no markdown marks), selected a moment after
-  // he stopped typing: quoted once, ahead of the next key.
+  // A line of the card, as drawn (no markdown marks): the same.
+  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
   box.draft.text = ''
   box.draft.cursor = 0
   await clock.advance(500)
   box.select(LINE)
   await clock.advance(500)
   await box.type('w')
-  expect(box.draft.text).toBe(`> ${LINE}\n\nw`)
   await box.type('h')
   expect(box.draft.text).toBe(`> ${LINE}\n\nwh`)
 
-  // With no card open, a selection of its old text is left alone.
-  box.select(undefined)
-  await $.tool.call({ tool: tool('resolve'), answer: 'yes' } as never)
-  box.select(LINE)
+  // Selected and typed before the poll saw it: still quoted.
   await clock.advance(500)
+  box.select('another row of the transcript', 'msg-2')
   await box.type('y')
-  expect(box.draft.text).toBe(`> ${LINE}\n\nwhy`)
+  expect(box.draft.text).toBe(`> ${LINE}\n\nwh\n\n> another row of the transcript\n\ny`)
+
+  // A paste of the selected text is not quoted on top of itself.
+  box.select('pasted words', 'msg-3')
+  await clock.advance(500)
+  await box.type(' pasted words')
+  expect(box.draft.text.endsWith('y pasted words')).toBe(true)
 })
 
 test('after a quote moves the band, the cells it leaves behind are not quoted', async ($, on) => {
@@ -360,4 +374,118 @@ test('a selection made while the chat streams is not quoted; a fresh one after i
   await clock.advance(500)
   await box.type('y')
   expect(box.draft.text).toBe("wh\n\n> Tomorrow's ChatGPT run exercises lines 1 to 3.\n\ny")
+})
+
+test('a transcript selection made while a turn streams is quoted', async ($, on) => {
+  const { clock, session } = engine(on)
+  const box = promptBox($, on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
+
+  // The turn runs and the band redraws for it.
+  session.status = 'busy'
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, isWorking: true } })
+  await ui.unmount()
+
+  // A finished row keeps its text while output streams under it.
+  box.select('a line the agent wrote', 'msg-1')
+  await clock.advance(750)
+  await box.type('w')
+  expect(box.draft.text).toBe('> a line the agent wrote\n\nw')
+
+  // The message still streaming has no row id yet; nothing moved the band.
+  box.draft.text = ''
+  box.draft.cursor = 0
+  await clock.advance(500)
+  box.select('words still streaming in')
+  await clock.advance(500)
+  await box.type('h')
+  expect(box.draft.text).toBe('> words still streaming in\n\nh')
+})
+
+test('a selection that went with a prompt is not quoted again', async ($, on) => {
+  const { clock, session } = engine(on)
+  const box = promptBox($, on)
+  const send = async () => {
+    await $.prompt.submit({ text: box.draft.text, wait: false, origin: { kind: 'composer' } })
+    box.draft.text = ''
+    box.draft.cursor = 0
+    session.status = 'busy'
+  }
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  // Quoted by a keystroke, sent; it is still selected through the turn.
+  box.select('first line', 'msg-1')
+  await clock.advance(500)
+  await box.type('w')
+  await send()
+  await clock.advance(500)
+  await box.type('n')
+  expect(box.draft.text).toBe('n')
+
+  // The turn ends and the selection clears; a new one is quoted.
+  session.status = 'idle'
+  box.select(undefined)
+  await clock.advance(500)
+  box.select('second line', 'msg-2')
+  await clock.advance(500)
+  await box.type('x')
+  expect(box.draft.text).toBe('n\n\n> second line\n\nx')
+
+  // Quoted with ⌥q and sent with no keystroke after: the next prompt doesn't repeat it.
+  box.draft.text = ''
+  box.draft.cursor = 0
+  box.select('third line', 'msg-3')
+  await clock.advance(500)
+  await box.fill('> third line\n\n')
+  await send()
+  await clock.advance(500)
+  await box.type('z')
+  expect(box.draft.text).toBe('z')
+})
+
+test('Yes pressed during a turn returns at once', async ($, on) => {
+  const { session, submitted } = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_2 } as never)
+  session.status = 'busy'
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const pressed = await Promise.race([
+    ui.press({ key: 'yes' }).then(() => 'returned'),
+    new Promise(resolve => setTimeout(() => resolve('stuck'), 3000)),
+  ])
+  expect(pressed).toBe('returned')
+  await ui.unmount()
+
+  expect(submitted.some(t => t.includes('JL pressed Yes on decision "Second decision"'))).toBe(true)
+  const read = await $.tool.call({ tool: tool('read') } as never)
+  expect(JSON.stringify(read)).toContain('No card is open')
+})
+
+test('focus brings a queued card up; the open one comes up next', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_2, title: 'Card one' } as never)
+  await $.tool.call({ tool: tool('show'), ...DECISION_2, title: 'Card two' } as never)
+  await $.tool.call({ tool: tool('show'), ...DECISION_2, title: 'Card three' } as never)
+  await $.tool.call({ tool: tool('edit'), note: 'risk', edits: [{ section: 'risk', body: 'Tiny.' }] } as never)
+
+  const listed = JSON.stringify(await $.tool.call({ tool: tool('read') } as never))
+  expect(listed).toContain('Open: Decision 1')
+  expect(listed).toContain('Decision 3: card-three')
+
+  const focused = await $.tool.call({ tool: tool('focus'), id: 'card-three' } as never)
+  expect(JSON.stringify(focused)).toContain('\\"Card one\\" comes up next')
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: 'Card three' })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /Decision 1 of 3/ }))?.text).toBe('Decision 1 of 3')
+  await ui.unmount()
+
+  // Unknown ids are refused; answering it brings the first card back, edits kept.
+  expect(JSON.stringify(await $.tool.call({ tool: tool('focus'), id: 'nope' } as never))).toContain('No queued card')
+  await $.tool.call({ tool: tool('resolve'), answer: 'no' } as never)
+  const back = JSON.stringify(await $.tool.call({ tool: tool('read') } as never))
+  expect(back).toContain('# Card one')
+  expect(back).toContain('v2')
 })
