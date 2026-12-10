@@ -230,6 +230,45 @@ test('a selection inside the card is quoted at once, and nothing else is', async
   expect(filled).toHaveLength(1)
 })
 
+test('a quote that grows the prompt and moves the band quotes once, not again', async ($, on) => {
+  const { clock } = engine(on)
+  let selection: { text: string } | undefined
+  const draft = { text: '', cursor: 0 }
+  const filled: string[] = []
+  on('ui.selection', () => ({ value: selection }))
+  on('prompt.read', () => ({ value: { ...draft } }))
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+    draft.text = draft.text.slice(0, draft.cursor) + e.text + draft.text.slice(draft.cursor)
+    draft.cursor += e.text.length
+    return { isFilled: true }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
+  await clock.advance(1000)
+
+  selection = { text: 'Each line is a one-line constant, so edits are cheap until we submit.' }
+  await clock.advance(500)
+  expect(filled).toHaveLength(1)
+
+  // The quote grew the prompt, the band moved up, and the same screen cells
+  // now read other card lines, as JL saw: they must not be quoted.
+  selection = { text: "Tomorrow's ChatGPT run exercises lines 1 to 3." }
+  await clock.advance(2000)
+  // He types his question: the box grows again and the cells read yet another line.
+  draft.text += 'why is this cheap?\n'
+  draft.cursor = draft.text.length
+  selection = { text: 'Ship these five as written, or edit some first.' }
+  await clock.advance(2000)
+  expect(filled).toHaveLength(1)
+
+  // With the layout still, he selects another line: that one is quoted.
+  selection = { text: "Ship all five as written. They follow web's behavior" }
+  await clock.advance(500)
+  expect(filled).toHaveLength(2)
+  expect(filled[1]).toBe("\n> Ship all five as written. They follow web's behavior\n\n")
+})
+
 test('a selection made while the chat streams is never quoted; a fresh one after is', async ($, on) => {
   const { clock, session } = engine(on)
   let selection: { text: string } | undefined
@@ -243,30 +282,30 @@ test('a selection made while the chat streams is never quoted; a fresh one after
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
 
-  // He selects a card line while a turn streams output: the engine slides the
-  // selection with the chat, so what it reads back drifts, then holds.
+  // He selects a card line while a turn streams output, which moves the band,
+  // so what the selection reads back drifts, then holds.
   session.status = 'busy'
-  const drift = [
+  for (const text of [
     'Each line is a one-line constant, so edits are cheap until we submit.',
     'ach line is a one-line constant, so edits are cheap until we submit. A',
     'h line is a one-line constant, so edits are cheap until we submit. Aft',
-  ]
-  for (const text of drift) {
+  ]) {
     selection = { text }
     await clock.advance(250)
   }
   await clock.advance(1000)
   expect(filled).toEqual([])
 
-  // The turn ends; its last rows slide the selection once more, then it holds.
+  // The turn ends: the rows above the prompt change, the band redraws and
+  // moves, and the selection slides once more.
   session.status = 'idle'
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 28 } })
+  await ui.unmount()
   selection = { text: 'line is a one-line constant, so edits are cheap until we submit. After' }
   await clock.advance(2000)
   expect(filled).toEqual([])
 
-  // A fresh selection once the chat is still is quoted as drawn.
-  selection = undefined
-  await clock.advance(1500)
+  // A fresh selection once everything is still is quoted as drawn.
   selection = { text: "Tomorrow's ChatGPT run exercises lines 1 to 3." }
   await clock.advance(500)
   expect(filled).toEqual(["> Tomorrow's ChatGPT run exercises lines 1 to 3.\n\n"])

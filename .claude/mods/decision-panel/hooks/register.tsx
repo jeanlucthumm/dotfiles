@@ -166,19 +166,22 @@ function firstChangedKey(d: Decision): string | undefined {
 // ---------- a selection inside the card is quoted at once ----------
 
 // Nothing fires when the person selects text, so a poll reads the selection.
-// A selection is acted on once it has held still for two polls (a drag in
-// progress keeps changing), and once only, until the selection is gone.
 //
-// While a turn runs the chat scrolls, and the engine slides a selection made
-// in the band along with it: what it reads back is a fragment of another row.
-// So a selection seen while the session is busy, or first seen less than
-// SETTLE_MS after it was, is never quoted; ⌥q is the way then.
+// The engine keeps a selection as screen cells and reads back whatever is drawn
+// there now. The band moves whenever the prompt box grows (a quote, typing),
+// a turn's output changes the rows above the prompt, or the band redraws or
+// scrolls; after a move the same cells read other card text. So a change of
+// the selection's text counts as a new selection only while the layout has
+// been still; a change during a move marks the selection used, and nothing is
+// quoted until the person selects anew in a still layout or the selection
+// clears. Each selection is quoted once, after it holds still for two polls.
 const POLL_MS = 250
-const SETTLE_MS = 1000
+// Bumped by every band draw and band scroll: what moves the band besides the prompt.
+let layoutEpoch = 0
+let lastLayout: string | undefined
+let stillPolls = 0
 let seenSelection: string | undefined
-let seenAt = 0
-let handledSelection: string | undefined
-let lastBusyAt = Number.NEGATIVE_INFINITY
+let usedSelection = false
 
 // A selection the transcript doesn't hold is from the card when its text is:
 // short ones appear in it whole, longer ones share most of their three-word
@@ -203,33 +206,38 @@ async function insertQuote($: Api, box: { text: string; cursor: number }, text: 
 
 async function pollSelection($: Api) {
   if (!hasCard) {
-    seenSelection = handledSelection = undefined
+    seenSelection = undefined
+    usedSelection = false
     return
   }
   const sel = await $.ui.selection()
   const text = sel?.text.trim()
-  if (!sel || !text) {
-    seenSelection = handledSelection = undefined
+  // Nothing selected, or a transcript row (the band's moves don't touch those):
+  // the next selection in the band is a new one.
+  if (!sel || !text || sel.requestId !== undefined) {
+    seenSelection = undefined
+    usedSelection = false
     return
   }
-  const now = await $.clock.now()
-  if ((await $.session.info()).state?.status === 'busy') {
-    lastBusyAt = now
-    handledSelection = text
-    return
-  }
-  if (text === handledSelection) return
-  if (text !== seenSelection) {
-    seenSelection = text
-    seenAt = now
-    return
-  }
-  handledSelection = text
-  if (seenAt - lastBusyAt < SETTLE_MS) return
-  const d = (await read($, panel)).current
-  if (!d || sel.requestId !== undefined || !isFromCard(text, d)) return
   const box = await $.prompt.read()
-  if (norm(box.text).includes(norm(text))) return
+  const layout = `${layoutEpoch}\u0000${box.text}`
+  stillPolls = layout === lastLayout ? stillPolls + 1 : 0
+  lastLayout = layout
+  if ((await $.session.info()).state?.status === 'busy') {
+    // A turn's output moves the band: nothing selected now can be trusted.
+    seenSelection = text
+    usedSelection = true
+    return
+  }
+  if (text !== seenSelection) {
+    if (seenSelection !== undefined) usedSelection = stillPolls < 2
+    seenSelection = text
+    return
+  }
+  if (usedSelection || stillPolls < 1) return
+  usedSelection = true
+  const d = (await read($, panel)).current
+  if (!d || !isFromCard(text, d) || norm(box.text).includes(norm(text))) return
   await insertQuote($, box, text)
 }
 
@@ -676,6 +684,11 @@ export const register: Register = on => {
     return { result: `${card}\n\n---\nQueued:\n${queue}\n\nLatest answers:\n${latest}` }
   })
 
+  on('ui.scroll', ($, e, next) => {
+    if (e.component === 'AbovePrompt') layoutEpoch += 1
+    return next(e)
+  })
+
   on('command.run', { command: 'decisions' }, async $ => {
     const p = await read($, panel)
     const lines = [
@@ -722,6 +735,7 @@ export const register: Register = on => {
     const d = p.current
     if (!d) return next(e)
     bandId = e.requestId
+    layoutEpoch += 1
 
     const { Box, Button, Markdown, Text } = $.ui.resolve(e)
     // No change marks: JL tells what changed by reading. Changes are in the version history.
