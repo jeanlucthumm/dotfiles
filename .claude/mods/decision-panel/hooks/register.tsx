@@ -31,6 +31,8 @@ const LABEL: Record<string, string> = { ...TITLES, title: 'title', question: 'qu
 // The band's id, as the last draw saw it, for scrolling to what changed.
 let bandId: string | undefined
 let nameCache: string | undefined
+// Whether a card is open, kept so the selection poll costs nothing without one.
+let hasCard = false
 
 const pad = (n: number) => String(n).padStart(2, '0')
 // Local time, as JL reads it in the archive.
@@ -80,6 +82,7 @@ async function sessionName($: Api): Promise<string> {
 }
 
 async function save($: Api, p: Panel) {
+  hasCard = p.current !== null
   try {
     await $.fs.write(await sessionFile($), JSON.stringify(p, null, 1))
   } catch (err) {
@@ -119,7 +122,7 @@ function archiveMarkdown(d: Decision, answer: string, note: string, at: string):
 
 const norm = (s: string) =>
   s
-    .replace(/[*_`#>[\]()|]/g, ' ')
+    .replace(/[*_`#>[\]()|•·]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
@@ -158,6 +161,60 @@ function quotedPart(text: string, d: Decision): string | undefined {
 function firstChangedKey(d: Decision): string | undefined {
   const part = ['title', ...d.sections.map(s => s.id), 'question'].find(id => d.changed.includes(id))
   return part === undefined ? undefined : `part:${part}`
+}
+
+// ---------- a selection inside the card is quoted at once ----------
+
+// Nothing fires when the person selects text, so a poll reads the selection.
+// A selection is acted on once it has held still for two polls (a drag in
+// progress keeps changing), and once only, until the selection is gone.
+const POLL_MS = 250
+let seenSelection: string | undefined
+let handledSelection: string | undefined
+
+// A selection the transcript doesn't hold is from the card when its text is:
+// short ones appear in it whole, longer ones share most of their three-word
+// runs with it (the drawn text has no markdown marks and may hold the band's
+// own labels).
+function isFromCard(text: string, d: Decision): boolean {
+  const hay = norm([d.title, ...d.sections.map(s => `${s.title} ${s.body}`), d.question].join(' '))
+  const words = norm(text).split(' ').filter(Boolean)
+  if (words.length < 3) return words.join(' ').length >= 4 && hay.includes(words.join(' '))
+  const runs = words.slice(0, -2).map((_, i) => words.slice(i, i + 3).join(' '))
+  return runs.filter(r => hay.includes(r)).length / runs.length >= 0.6
+}
+
+// As the quote-reply mod does on ⌥q: the selection as a > quote at the cursor,
+// on its own paragraph, the caret on a fresh line under it.
+async function insertQuote($: Api, box: { text: string; cursor: number }, text: string) {
+  const before = box.text.slice(0, box.cursor)
+  const lead = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
+  const res = await $.prompt.fill({ text: `${lead}${text.trim().replace(/^/gm, '> ')}\n\n`, mode: 'insert' })
+  if (!res.isFilled) $.ui.toast(`Couldn't quote the selection (${res.refusal ?? 'unknown'})`)
+}
+
+async function pollSelection($: Api) {
+  if (!hasCard) {
+    seenSelection = handledSelection = undefined
+    return
+  }
+  const sel = await $.ui.selection()
+  const text = sel?.text.trim()
+  if (!sel || !text) {
+    seenSelection = handledSelection = undefined
+    return
+  }
+  if (text === handledSelection) return
+  if (text !== seenSelection) {
+    seenSelection = text
+    return
+  }
+  handledSelection = text
+  const d = (await read($, panel)).current
+  if (!d || sel.requestId !== undefined || !isFromCard(text, d)) return
+  const box = await $.prompt.read()
+  if (norm(box.text).includes(norm(text))) return
+  await insertQuote($, box, text)
 }
 
 // ---------- the changes the tools make ----------
@@ -455,6 +512,8 @@ export const register: Register = on => {
         // nothing saved for this session
       }
     }
+    hasCard = (await read($, panel)).current !== null
+    $.clock.every(POLL_MS, () => void pollSelection($).catch(() => {}))
 
     return next(e)
   })
@@ -703,7 +762,7 @@ export const register: Register = on => {
           <Button key="yes" label="Yes" variant="primary" onPress={yes} />
           {p.queue.length > 0 ? <Button key="later" label="Later" onPress={later} /> : null}
           <Text dimColor wrap="truncate-end">
-            select a line, ⌥q, ask: the card gets fixed
+            select a line to quote it, then ask: the card gets fixed
           </Text>
         </Box>
       </Box>

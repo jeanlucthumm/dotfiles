@@ -7,7 +7,8 @@ archived, and the next queued card takes its place.
 
 - Agent tools (deferred): `mcp__decision-panel__show`, `__edit`, `__resolve`, `__read`. A card goes up
   only when JL asks (`/background-decisions`, "put it in the panel"); discussion-type calls stay in chat.
-- Asking: select text in the card (fullscreen), press ⌥q (the quote-reply mod), then type.
+- Asking: select text in the card (fullscreen) and it's quoted into the prompt at once; type
+  the question. Text selected anywhere else still waits for ⌥q (the quote-reply mod).
   While a card is open, each of JL's prompts carries a short note telling the agent which
   section he quoted and to edit the card, then reply "·".
 - What changed: no marks on the card; the band scrolls to the first change and the header

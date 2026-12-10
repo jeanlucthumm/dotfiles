@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 const BAND = {
@@ -74,14 +74,15 @@ function engine(on: On) {
     files[e.path] = e.text
     return { value: undefined }
   })
-  on('clock.after', () => ({ value: undefined }))
+  // Timers wait until a test moves this clock.
+  const clock = mock.clock(on)
   on('ui.scroll', () => ({}))
   on('ui.toast', () => ({ value: undefined }))
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)
     return { text: e.text, context: e.context }
   })
-  return { files, submitted }
+  return { files, submitted, clock }
 }
 
 const tool = (name: string) => `mcp__decision-panel__${name}`
@@ -184,4 +185,44 @@ test('a value an earlier version stored is declined', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Button', key: 'yes' })).toBeUndefined()
   await ui.unmount()
+})
+
+test('a selection inside the card is quoted at once, and nothing else is', async ($, on) => {
+  const { clock } = engine(on)
+  let selection: { text: string; requestId?: string } | undefined
+  const draft = { text: 'hm', cursor: 2 }
+  const filled: string[] = []
+  on('ui.selection', () => ({ value: selection }))
+  on('prompt.read', () => ({ value: draft }))
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+    return { isFilled: true }
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
+
+  // The same words in a transcript row stay put until ⌥q.
+  selection = { text: 'Ship these five as written, or edit some first.', requestId: 'msg-1' }
+  await clock.advance(1000)
+  // So does text that isn't on the card.
+  selection = { text: 'a line from somewhere else on the screen' }
+  await clock.advance(1000)
+  expect(filled).toEqual([])
+
+  // A line of the card, as drawn (no markdown marks), once it holds still.
+  selection = { text: 'Each line is a one-line constant, so edits are cheap until we submit.' }
+  await clock.advance(250)
+  expect(filled).toEqual([])
+  await clock.advance(250)
+  expect(filled).toEqual(['\n\n> Each line is a one-line constant, so edits are cheap until we submit.\n\n'])
+  // Once only, while that selection stands.
+  await clock.advance(2000)
+  expect(filled).toHaveLength(1)
+
+  // With no card open, a selection of its old text is left alone.
+  selection = undefined
+  await $.tool.call({ tool: tool('resolve'), answer: 'yes' } as never)
+  selection = { text: 'Each line is a one-line constant, so edits are cheap until we submit.' }
+  await clock.advance(1000)
+  expect(filled).toHaveLength(1)
 })
