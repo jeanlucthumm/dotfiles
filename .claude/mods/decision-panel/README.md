@@ -29,8 +29,9 @@ How the engine treats a selection (measured 2026-12-10 in a throwaway fullscreen
 - A selection in the transcript is anchored to its text. Output streaming past it and the
   prompt growing leave it alone.
 - A selection in the card's band is screen cells: when the band moves, the same cells read
-  other text. So a card selection made while a turn runs is not auto-quoted (⌥q it), and a
-  selection whose text changes right after a move is taken for drift.
+  other text. So a card selection made while a turn runs is not auto-quoted (⌥q it); one
+  made before the turn still is, while it reads the same. A selection whose text changes
+  right after a move is taken for drift.
 - `$.ui.selection()` keeps the last selection after a click hides its highlight, after Esc,
   and through the turn of the prompt it went with; it clears when that turn ends. A prompt
   you send, or a press on the card, marks the selection then present as used. A click
@@ -58,5 +59,8 @@ that copy before the session restarts, or two plugins named decision-panel load.
   point of the resolve if I already message you"). Now `close`, which attaches his message.
 - 2026-12-10: Yes awaited `$.prompt.submit`, which from a press resolves only once the
   session is idle: a press during a turn ran past the hook's 10 s budget. It no longer awaits.
+- 2026-12-10: Auto-quote "stopped working" in the hub: every peer message starts a turn, and
+  a card selection seen during any turn was marked used, even one made while idle whose
+  text never changed. Now only a change of text during a turn counts as drift.
 - Card content problems (live status on cards, oversized glosses) are logged in the
   `/background-decisions` command's Friction Notes, not here.

@@ -501,3 +501,33 @@ test('focus brings a queued card up; the open one comes up next', async ($, on) 
   expect(back).toContain('# Card one')
   expect(back).toContain('v2')
 })
+
+test('a card selection made before a turn starts is still quoted, unless it drifts', async ($, on) => {
+  const { clock, session } = engine(on)
+  const box = promptBox($, on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
+
+  // Selected while idle; a peer message starts a turn; the text holds.
+  box.select(LINE)
+  await clock.advance(500)
+  session.status = 'busy'
+  await clock.advance(1000)
+  session.status = 'idle'
+  await clock.advance(500)
+  await box.type('w')
+  expect(box.draft.text).toBe(`> ${LINE}\n\nw`)
+
+  // Selected while idle, then the band moves under it during a turn: not quoted.
+  box.draft.text = ''
+  box.draft.cursor = 0
+  await clock.advance(1000)
+  box.select("Tomorrow's ChatGPT run exercises lines 1 to 3.")
+  await clock.advance(500)
+  session.status = 'busy'
+  await clock.advance(250)
+  box.select("Each line is a one-line constant, so edits are cheap until we submit. After that")
+  await clock.advance(500)
+  await box.type('h')
+  expect(box.draft.text).toBe('h')
+})

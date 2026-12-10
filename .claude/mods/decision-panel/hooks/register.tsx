@@ -233,8 +233,12 @@ async function observe($: Api, sel: UiSelection, text: string, since: number) {
   const inRow = sel.requestId !== undefined
   const fromCard = !inRow && openCard !== null && isFromCard(text, openCard)
   if (!inRow && (fromCard || seenFromCard) && (await $.session.info()).state?.status === 'busy') {
-    // A turn's output moves the band: card cells can't be trusted.
+    // A turn's output moves the band in ways no event shows, so a card
+    // selection whose text changes during a turn can't be told from drift.
+    // One made before the turn, still reading the same, stays good: a busy
+    // hub starts a turn for every peer message.
     lastMoveAt = await $.clock.now()
+    if (text === seenSelection) return
     seenSelection = text
     seenFromCard = fromCard
     usedSelection = true

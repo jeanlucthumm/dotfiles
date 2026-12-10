@@ -1,6 +1,6 @@
 {
   "name": "decision-panel",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A decision card above the prompt that the agent improves in place: quote a line to ask, answer yes/no, the next one comes up",
   "types": "./types/index.d.ts"
 }
