@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface as Api, Register } from 'claude-code'
+import type { EngineInterface as Api, PromptEditInput, Register } from 'claude-code'
 
 import type { Decision, Panel, ResolvedEntry, Section } from '../types'
 
@@ -163,25 +163,36 @@ function firstChangedKey(d: Decision): string | undefined {
   return part === undefined ? undefined : `part:${part}`
 }
 
-// ---------- a selection inside the card is quoted at once ----------
+// ---------- a selection inside the card is quoted at the next keystroke ----------
 
-// Nothing fires when the person selects text, so a poll reads the selection.
+// No event marks the end of a mouse selection, so the quote waits for the
+// person's first keystroke or paste after it (prompt.edit) and goes in ahead
+// of what they typed. A poll only tracks whether the selection is new.
 //
 // The engine keeps a selection as screen cells and reads back whatever is drawn
-// there now. The band moves whenever the prompt box grows (a quote, typing),
-// a turn's output changes the rows above the prompt, or the band redraws or
-// scrolls; after a move the same cells read other card text. So a change of
-// the selection's text counts as a new selection only while the layout has
-// been still; a change during a move marks the selection used, and nothing is
-// quoted until the person selects anew in a still layout or the selection
-// clears. Each selection is quoted once, after it holds still for two polls.
+// there now. The band moves whenever the prompt box changes (a quote, typing,
+// ⌥q), a turn's output changes the rows above the prompt, or the band redraws
+// or scrolls; after a move the same cells read other card text. Each of those
+// stamps `lastMoveAt`. A change of the selection's text with a move since the
+// previous poll (less the time a move takes to be drawn) is the band moving:
+// it marks the selection used, and nothing is quoted until the person selects
+// anew or the selection clears. Each selection is quoted once.
 const POLL_MS = 250
-// Bumped by every band draw and band scroll: what moves the band besides the prompt.
-let layoutEpoch = 0
-let lastLayout: string | undefined
-let stillPolls = 0
+const DRAW_LAG_MS = 100
+let lastMoveAt = Number.NEGATIVE_INFINITY
+let lastPollAt = Number.NEGATIVE_INFINITY
 let seenSelection: string | undefined
 let usedSelection = false
+
+const movedSince = (t: number) => lastMoveAt >= t - DRAW_LAG_MS
+const noteMove = async ($: Api) => {
+  lastMoveAt = await $.clock.now()
+}
+
+function forgetSelection() {
+  seenSelection = undefined
+  usedSelection = false
+}
 
 // A selection the transcript doesn't hold is from the card when its text is:
 // short ones appear in it whole, longer ones share most of their three-word
@@ -195,50 +206,52 @@ function isFromCard(text: string, d: Decision): boolean {
   return runs.filter(r => hay.includes(r)).length / runs.length >= 0.6
 }
 
-// As the quote-reply mod does on ⌥q: the selection as a > quote at the cursor,
-// on its own paragraph, the caret on a fresh line under it.
-async function insertQuote($: Api, box: { text: string; cursor: number }, text: string) {
-  const before = box.text.slice(0, box.cursor)
+// As the quote-reply mod does on ⌥q: the selection as a > quote on its own
+// paragraph, here ahead of what the person just typed at `start`.
+function quoteAhead(draft: string, start: number, text: string): string {
+  const before = draft.slice(0, start)
   const lead = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
-  const res = await $.prompt.fill({ text: `${lead}${text.trim().replace(/^/gm, '> ')}\n\n`, mode: 'insert' })
-  if (!res.isFilled) $.ui.toast(`Couldn't quote the selection (${res.refusal ?? 'unknown'})`)
+  return `${lead}${text.replace(/^/gm, '> ')}\n\n`
 }
 
 async function pollSelection($: Api) {
-  if (!hasCard) {
-    seenSelection = undefined
-    usedSelection = false
-    return
-  }
+  if (!hasCard) return forgetSelection()
+  const now = await $.clock.now()
+  const previous = lastPollAt
+  lastPollAt = now
   const sel = await $.ui.selection()
   const text = sel?.text.trim()
   // Nothing selected, or a transcript row (the band's moves don't touch those):
   // the next selection in the band is a new one.
-  if (!sel || !text || sel.requestId !== undefined) {
-    seenSelection = undefined
-    usedSelection = false
-    return
-  }
-  const box = await $.prompt.read()
-  const layout = `${layoutEpoch}\u0000${box.text}`
-  stillPolls = layout === lastLayout ? stillPolls + 1 : 0
-  lastLayout = layout
+  if (!sel || !text || sel.requestId !== undefined) return forgetSelection()
   if ((await $.session.info()).state?.status === 'busy') {
     // A turn's output moves the band: nothing selected now can be trusted.
+    lastMoveAt = now
     seenSelection = text
     usedSelection = true
     return
   }
   if (text !== seenSelection) {
-    if (seenSelection !== undefined) usedSelection = stillPolls < 2
+    if (seenSelection !== undefined) usedSelection = movedSince(previous)
     seenSelection = text
-    return
   }
-  if (usedSelection || stillPolls < 1) return
+}
+
+// The edit with the selection's quote ahead of what was typed, when there is a
+// card selection not yet used; else the edit as it came.
+async function withQuote($: Api, e: PromptEditInput): Promise<PromptEditInput> {
+  if (!hasCard || usedSelection || e.inputText === '') return e
+  const sel = await $.ui.selection()
+  const text = sel?.text.trim()
+  if (!sel || !text || sel.requestId !== undefined) return e
+  // A text the poll hasn't seen, with a move since it looked: the band moved
+  // under the old selection.
+  const moved = text !== seenSelection && movedSince(lastPollAt)
   usedSelection = true
+  seenSelection = text
   const d = (await read($, panel)).current
-  if (!d || !isFromCard(text, d) || norm(box.text).includes(norm(text))) return
-  await insertQuote($, box, text)
+  if (moved || !d || !isFromCard(text, d) || norm(e.text).includes(norm(text))) return e
+  return { ...e, inputText: `${quoteAhead(e.text, e.start, text)}${e.inputText}` }
 }
 
 // ---------- the changes the tools make ----------
@@ -684,8 +697,27 @@ export const register: Register = on => {
     return { result: `${card}\n\n---\nQueued:\n${queue}\n\nLatest answers:\n${latest}` }
   })
 
-  on('ui.scroll', ($, e, next) => {
-    if (e.component === 'AbovePrompt') layoutEpoch += 1
+  on('ui.scroll', async ($, e, next) => {
+    if (hasCard && e.component === 'AbovePrompt') await noteMove($)
+    return next(e)
+  })
+
+  // A card selection is quoted at the first keystroke or paste after it, ahead
+  // of what was typed. ⌥q fills the box without an edit, so it never lands
+  // here, and its quote in the draft keeps this one out. Every edit may move
+  // the band, so it is stamped once the selection was looked at.
+  on('prompt.edit', async ($, e, next) => {
+    const isChange = e.inputText !== '' || e.start !== e.end
+    try {
+      return await next(await withQuote($, e))
+    } finally {
+      if (isChange && hasCard) await noteMove($)
+    }
+  }).catch(($, e, next) => next(e))
+
+  // A fill (⌥q, a plugin), a clear, a recalled entry: the box changed size.
+  on('prompt.change', async ($, e, next) => {
+    if (hasCard) await noteMove($)
     return next(e)
   })
 
@@ -735,7 +767,7 @@ export const register: Register = on => {
     const d = p.current
     if (!d) return next(e)
     bandId = e.requestId
-    layoutEpoch += 1
+    await noteMove($)
 
     const { Box, Button, Markdown, Text } = $.ui.resolve(e)
     // No change marks: JL tells what changed by reading. Changes are in the version history.
@@ -794,7 +826,7 @@ export const register: Register = on => {
           <Text dimColor wrap="truncate-end">
             {e.props.isWorking
               ? 'while the chat moves, select a line and press ⌥q to quote it'
-              : 'select a line to quote it, then ask: the card gets fixed'}
+              : 'select a line and type your question: the line is quoted first'}
           </Text>
         </Box>
       </Box>

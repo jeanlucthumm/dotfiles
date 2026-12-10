@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
+import type { On, PromptBox, PromptChangeInput, PromptEditInput } from 'claude-code'
 
 const BAND = {
   plugin: 'decision-panel',
@@ -190,123 +191,173 @@ test('a value an earlier version stored is declined', async ($, on) => {
   await ui.unmount()
 })
 
-test('a selection inside the card is quoted at once, and nothing else is', async ($, on) => {
-  const { clock } = engine(on)
-  let selection: { text: string; requestId?: string } | undefined
-  const draft = { text: 'hm', cursor: 2 }
-  const filled: string[] = []
-  on('ui.selection', () => ({ value: selection }))
-  on('prompt.read', () => ({ value: draft }))
-  on('prompt.fill', (_, e) => {
-    filled.push(e.text)
-    return { isFilled: true }
-  })
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
+// The prompt box as the person types into it: each key a prompt.edit, the
+// splice applied beneath, as the editor would.
+// The kit's types leave out the events only the engine raises (an edit, a
+// change), though a test's $ raises them like any other.
+type Raises = {
+  edit: (e: PromptEditInput) => Promise<PromptBox>
+  change: (e: PromptChangeInput) => Promise<unknown>
+}
 
-  // The same words in a transcript row stay put until ⌥q.
-  selection = { text: 'Ship these five as written, or edit some first.', requestId: 'msg-1' }
-  await clock.advance(1000)
-  // So does text that isn't on the card.
-  selection = { text: 'a line from somewhere else on the screen' }
-  await clock.advance(1000)
-  expect(filled).toEqual([])
-
-  // A line of the card, as drawn (no markdown marks), once it holds still.
-  selection = { text: 'Each line is a one-line constant, so edits are cheap until we submit.' }
-  await clock.advance(250)
-  expect(filled).toEqual([])
-  await clock.advance(250)
-  expect(filled).toEqual(['\n\n> Each line is a one-line constant, so edits are cheap until we submit.\n\n'])
-  // Once only, while that selection stands.
-  await clock.advance(2000)
-  expect(filled).toHaveLength(1)
-
-  // With no card open, a selection of its old text is left alone.
-  selection = undefined
-  await $.tool.call({ tool: tool('resolve'), answer: 'yes' } as never)
-  selection = { text: 'Each line is a one-line constant, so edits are cheap until we submit.' }
-  await clock.advance(1000)
-  expect(filled).toHaveLength(1)
-})
-
-test('a quote that grows the prompt and moves the band quotes once, not again', async ($, on) => {
-  const { clock } = engine(on)
-  let selection: { text: string } | undefined
+function promptBox($: Engine, on: On) {
+  const prompt = $.prompt as unknown as Raises
   const draft = { text: '', cursor: 0 }
-  const filled: string[] = []
+  let selection: { text: string; requestId?: string } | undefined
   on('ui.selection', () => ({ value: selection }))
   on('prompt.read', () => ({ value: { ...draft } }))
-  on('prompt.fill', (_, e) => {
-    filled.push(e.text)
-    draft.text = draft.text.slice(0, draft.cursor) + e.text + draft.text.slice(draft.cursor)
-    draft.cursor += e.text.length
-    return { isFilled: true }
-  })
+  on('prompt.change', (_, e) => ({ text: e.text }))
+  on('prompt.edit', (_, e) => ({
+    text: e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end),
+    cursor: e.start + e.inputText.length,
+  }))
+  return {
+    draft,
+    select: (text: string | undefined, requestId?: string) => {
+      selection = text === undefined ? undefined : { text, ...(requestId ? { requestId } : {}) }
+    },
+    type: async (inputText: string) => {
+      const box = await prompt.edit({
+        origin: { kind: 'composer' },
+        text: draft.text,
+        cursor: draft.cursor,
+        start: draft.cursor,
+        end: draft.cursor,
+        inputText,
+      })
+      draft.text = box.text
+      draft.cursor = box.cursor
+    },
+    // ⌥q: quote-reply fills the box, which the engine reports as a change.
+    fill: async (text: string) => {
+      draft.text += text
+      draft.cursor = draft.text.length
+      await prompt.change({ text: draft.text, cursor: draft.cursor, origin: { kind: 'plugin', name: 'quote-reply' } } as PromptChangeInput)
+    },
+  }
+}
+
+const LINE = 'Each line is a one-line constant, so edits are cheap until we submit.'
+
+test('a card selection is quoted at the first keystroke, ahead of it; nothing else is', async ($, on) => {
+  const { clock } = engine(on)
+  const box = promptBox($, on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
-  await clock.advance(1000)
 
-  selection = { text: 'Each line is a one-line constant, so edits are cheap until we submit.' }
+  // No selection: typing is typing.
+  await box.type('h')
+  expect(box.draft.text).toBe('h')
+
+  // The same words in a transcript row, or text that isn't on the card: no quote.
+  box.select('Ship these five as written, or edit some first.', 'msg-1')
   await clock.advance(500)
-  expect(filled).toHaveLength(1)
-
-  // The quote grew the prompt, the band moved up, and the same screen cells
-  // now read other card lines, as JL saw: they must not be quoted.
-  selection = { text: "Tomorrow's ChatGPT run exercises lines 1 to 3." }
-  await clock.advance(2000)
-  // He types his question: the box grows again and the cells read yet another line.
-  draft.text += 'why is this cheap?\n'
-  draft.cursor = draft.text.length
-  selection = { text: 'Ship these five as written, or edit some first.' }
-  await clock.advance(2000)
-  expect(filled).toHaveLength(1)
-
-  // With the layout still, he selects another line: that one is quoted.
-  selection = { text: "Ship all five as written. They follow web's behavior" }
+  await box.type('m')
+  box.select('a line from somewhere else on the screen')
   await clock.advance(500)
-  expect(filled).toHaveLength(2)
-  expect(filled[1]).toBe("\n> Ship all five as written. They follow web's behavior\n\n")
+  await box.type(' ')
+  expect(box.draft.text).toBe('hm ')
+
+  // A line of the card, as drawn (no markdown marks), selected a moment after
+  // he stopped typing: quoted once, ahead of the next key.
+  box.draft.text = ''
+  box.draft.cursor = 0
+  await clock.advance(500)
+  box.select(LINE)
+  await clock.advance(500)
+  await box.type('w')
+  expect(box.draft.text).toBe(`> ${LINE}\n\nw`)
+  await box.type('h')
+  expect(box.draft.text).toBe(`> ${LINE}\n\nwh`)
+
+  // With no card open, a selection of its old text is left alone.
+  box.select(undefined)
+  await $.tool.call({ tool: tool('resolve'), answer: 'yes' } as never)
+  box.select(LINE)
+  await clock.advance(500)
+  await box.type('y')
+  expect(box.draft.text).toBe(`> ${LINE}\n\nwhy`)
 })
 
-test('a selection made while the chat streams is never quoted; a fresh one after is', async ($, on) => {
+test('after a quote moves the band, the cells it leaves behind are not quoted', async ($, on) => {
+  const { clock } = engine(on)
+  const box = promptBox($, on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
+
+  box.select(LINE)
+  await clock.advance(500)
+  await box.type('w')
+  // The prompt grew, the band moved up, and the same cells now read other card
+  // lines, as JL saw. Typing on doesn't quote them.
+  box.select("Tomorrow's ChatGPT run exercises lines 1 to 3.")
+  await box.type('h')
+  await clock.advance(250)
+  await box.type('y')
+  box.select('Ship these five as written, or edit some first.')
+  await clock.advance(250)
+  await box.type('?')
+  expect(box.draft.text).toBe(`> ${LINE}\n\nwhy?`)
+
+  // With the layout still, he selects another line and types: that one is quoted.
+  await clock.advance(1000)
+  box.select("Ship all five as written. They follow web's behavior")
+  await clock.advance(500)
+  await box.type('\n')
+  expect(box.draft.text).toBe(`> ${LINE}\n\nwhy?\n\n> Ship all five as written. They follow web's behavior\n\n\n`)
+})
+
+test('after ⌥q, a fast keystroke quotes nothing more', async ($, on) => {
+  const { clock } = engine(on)
+  const box = promptBox($, on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
+
+  box.select(LINE)
+  await clock.advance(500)
+  // ⌥q (quote-reply) fills the box with no prompt.edit; the band moves and the
+  // cells read another line before the next poll, and he types at once.
+  await box.fill(`> ${LINE}\n\n`)
+  box.select("Tomorrow's ChatGPT run exercises lines 1 to 3.")
+  await box.type('w')
+  expect(box.draft.text).toBe(`> ${LINE}\n\nw`)
+
+  // And when the cells still read the quoted line, its copy in the draft keeps it out.
+  box.select(LINE)
+  await clock.advance(500)
+  await box.type('h')
+  expect(box.draft.text).toBe(`> ${LINE}\n\nwh`)
+})
+
+test('a selection made while the chat streams is not quoted; a fresh one after is', async ($, on) => {
   const { clock, session } = engine(on)
-  let selection: { text: string } | undefined
-  const filled: string[] = []
-  on('ui.selection', () => ({ value: selection }))
-  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
-  on('prompt.fill', (_, e) => {
-    filled.push(e.text)
-    return { isFilled: true }
-  })
+  const box = promptBox($, on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
 
   // He selects a card line while a turn streams output, which moves the band,
-  // so what the selection reads back drifts, then holds.
+  // so what the selection reads back drifts.
   session.status = 'busy'
-  for (const text of [
-    'Each line is a one-line constant, so edits are cheap until we submit.',
-    'ach line is a one-line constant, so edits are cheap until we submit. A',
-    'h line is a one-line constant, so edits are cheap until we submit. Aft',
-  ]) {
-    selection = { text }
+  for (const text of [LINE, 'ach line is a one-line constant, so edits are cheap until we submit. A']) {
+    box.select(text)
     await clock.advance(250)
   }
-  await clock.advance(1000)
-  expect(filled).toEqual([])
+  await box.type('w')
+  expect(box.draft.text).toBe('w')
 
-  // The turn ends: the rows above the prompt change, the band redraws and
-  // moves, and the selection slides once more.
+  // The turn ends: the band redraws and moves, and the selection slides once more.
   session.status = 'idle'
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 28 } })
   await ui.unmount()
-  selection = { text: 'line is a one-line constant, so edits are cheap until we submit. After' }
-  await clock.advance(2000)
-  expect(filled).toEqual([])
-
-  // A fresh selection once everything is still is quoted as drawn.
-  selection = { text: "Tomorrow's ChatGPT run exercises lines 1 to 3." }
+  box.select('h line is a one-line constant, so edits are cheap until we submit. Aft')
   await clock.advance(500)
-  expect(filled).toEqual(["> Tomorrow's ChatGPT run exercises lines 1 to 3.\n\n"])
+  await box.type('h')
+  expect(box.draft.text).toBe('wh')
+
+  // A fresh selection once everything is still is quoted at the next key.
+  await clock.advance(1000)
+  box.select("Tomorrow's ChatGPT run exercises lines 1 to 3.")
+  await clock.advance(500)
+  await box.type('y')
+  expect(box.draft.text).toBe("wh\n\n> Tomorrow's ChatGPT run exercises lines 1 to 3.\n\ny")
 })
