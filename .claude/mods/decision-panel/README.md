@@ -12,8 +12,10 @@ archived, and the next queued card takes its place. JL, after five cards in a da
   decision 5 first"); the open one goes back to the front of the queue, unanswered. `close`
   archives a card JL settled in chat, with his latest message attached by the mod, so the
   agent never retypes his answer (an optional note keeps conditions and follow-ups).
-- Asking: select text anywhere (fullscreen) and type: the first keystroke quotes the
-  selection ahead of what you typed, once. This mod does it for every selection, not just
+- Asking: select text anywhere (fullscreen) and type, paste or dictate: the first keystroke
+  or paste quotes the selection ahead of it, once. A paste over about 800 characters (long
+  dictation) lands as a `[Pasted text #N]` chip with no edit event; the quote goes in ahead
+  of the chip by a fill, and the chip still expands on send. This mod does it for every selection, not just
   the card's, because only it knows when the card's band moves. ⌥q (the quote-reply mod)
   still quotes by hand. While a card is open, each of JL's prompts carries a short note
   telling the agent which section he quoted and to edit the card, then reply "·".
@@ -62,5 +64,8 @@ that copy before the session restarts, or two plugins named decision-panel load.
 - 2026-12-10: Auto-quote "stopped working" in the hub: every peer message starts a turn, and
   a card selection seen during any turn was marked used, even one made while idle whose
   text never changed. Now only a change of text during a turn counts as drift.
+- 2026-12-10: Dictation (Granola, Whisper) didn't quote. Short pastes fire `prompt.edit` like
+  keys, but a paste over about 800 characters becomes a chip and fires only `prompt.change`
+  (origin `engine`). The mod now quotes ahead of a new chip.
 - Card content problems (live status on cards, oversized glosses) are logged in the
   `/background-decisions` command's Friction Notes, not here.

@@ -226,6 +226,13 @@ function promptBox($: Engine, on: On) {
     text: e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end),
     cursor: e.start + e.inputText.length,
   }))
+  on('prompt.fill', (_, e) => {
+    if ((e.mode ?? 'replace') === 'replace') {
+      draft.text = e.text
+      draft.cursor = e.cursor ?? e.text.length
+    }
+    return { isFilled: true }
+  })
   return {
     draft,
     select: (text: string | undefined, requestId?: string) => {
@@ -242,6 +249,12 @@ function promptBox($: Engine, on: On) {
       })
       draft.text = box.text
       draft.cursor = box.cursor
+    },
+    // A paste past the editor's limit: a chip, reported as the engine's change.
+    pasteLong: async (chip: string) => {
+      draft.text = draft.text.slice(0, draft.cursor) + chip + draft.text.slice(draft.cursor)
+      draft.cursor += chip.length
+      await prompt.change({ text: draft.text, cursor: draft.cursor, origin: { kind: 'engine' } } as PromptChangeInput)
     },
     // ⌥q: quote-reply fills the box, which the engine reports as a change.
     fill: async (text: string) => {
@@ -530,4 +543,32 @@ test('a card selection made before a turn starts is still quoted, unless it drif
   await clock.advance(500)
   await box.type('h')
   expect(box.draft.text).toBe('h')
+})
+
+test('a long paste, which lands as a chip, is quoted ahead of it, once', async ($, on) => {
+  const { clock } = engine(on)
+  const box = promptBox($, on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  // Dictation pastes a long utterance: the editor shows a chip and raises no edit.
+  box.select('a line the agent wrote', 'msg-1')
+  await clock.advance(500)
+  await box.pasteLong('[Pasted text #1 +12 lines]')
+  await clock.advance(10)
+  expect(box.draft.text).toBe('> a line the agent wrote\n\n[Pasted text #1 +12 lines]')
+  expect(box.draft.cursor).toBe(box.draft.text.length)
+
+  // The same selection isn't quoted again by the next paste.
+  await box.pasteLong('[Pasted text #2]')
+  await clock.advance(10)
+  expect(box.draft.text).toBe('> a line the agent wrote\n\n[Pasted text #1 +12 lines][Pasted text #2]')
+
+  // With nothing selected, a long paste is left alone.
+  box.select(undefined)
+  await clock.advance(500)
+  box.draft.text = ''
+  box.draft.cursor = 0
+  await box.pasteLong('[Pasted text #3]')
+  await clock.advance(10)
+  expect(box.draft.text).toBe('[Pasted text #3]')
 })

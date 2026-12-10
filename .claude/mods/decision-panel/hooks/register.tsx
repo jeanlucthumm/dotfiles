@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface as Api, PromptEditInput, Register, UiSelection } from 'claude-code'
+import type { EngineInterface as Api, PromptChangeInput, PromptEditInput, Register, UiSelection } from 'claude-code'
 
 import type { Decision, Panel, ResolvedEntry, Section } from '../types'
 
@@ -270,19 +270,53 @@ async function dropSelection($: Api) {
   usedSelection = true
 }
 
-// The edit with the selection's quote ahead of what was typed, when there is
-// a selection not yet used; else the edit as it came.
-async function withQuote($: Api, e: PromptEditInput): Promise<PromptEditInput> {
-  if (e.inputText === '') return e
+// The selection to quote now, marked used, when there is one not yet used
+// that isn't already in the draft (⌥q put it there) or in what was inserted.
+async function takeSelection($: Api, draft: string, inserted: string): Promise<string | undefined> {
   const sel = await $.ui.selection()
   const text = sel?.text.trim()
-  if (!sel || !text) return e
+  if (!sel || !text) return undefined
   await observe($, sel, text, lastPollAt)
-  if (usedSelection) return e
+  if (usedSelection) return undefined
   usedSelection = true
-  // Already in the draft (⌥q put it there) or in what was pasted.
-  if (norm(e.text).includes(norm(text)) || norm(e.inputText).includes(norm(text))) return e
-  return { ...e, inputText: `${quoteAhead(e.text, e.start, text)}${e.inputText}` }
+  if (norm(draft).includes(norm(text)) || norm(inserted).includes(norm(text))) return undefined
+  return text
+}
+
+// The edit with the selection's quote ahead of what was typed or pasted.
+async function withQuote($: Api, e: PromptEditInput): Promise<PromptEditInput> {
+  if (e.inputText === '') return e
+  const text = await takeSelection($, e.text, e.inputText)
+  return text === undefined ? e : { ...e, inputText: `${quoteAhead(e.text, e.start, text)}${e.inputText}` }
+}
+
+// A paste past the editor's size limit, as dictation apps make, lands as a
+// chip ("[Pasted text #2 +40 lines]") through prompt.change, with no
+// prompt.edit. A chip not seen before gets the quote ahead of it, by a fill.
+const PASTE_CHIP = /\[Pasted text #(\d+)[^\]]*\]/g
+const seenPastes = new Set<string>()
+
+async function quoteAheadOfPaste($: Api, e: PromptChangeInput) {
+  const fresh = [...e.text.matchAll(PASTE_CHIP)].filter(m => !seenPastes.has(m[1]!))
+  for (const m of fresh) seenPastes.add(m[1]!)
+  const chip = fresh.at(-1)?.[0]
+  if (chip === undefined) return
+  const text = await takeSelection($, e.text.replace(chip, ''), '')
+  if (text === undefined) return
+  // prompt.change only observes: the fill goes in once it has returned.
+  $.clock.after(0, () => {
+    void (async () => {
+      const box = await $.prompt.read()
+      const at = box.text.lastIndexOf(chip)
+      if (at < 0) return
+      const quote = quoteAhead(box.text, at, text)
+      await $.prompt.fill({
+        text: box.text.slice(0, at) + quote + box.text.slice(at),
+        mode: 'replace',
+        cursor: box.cursor >= at ? box.cursor + quote.length : box.cursor,
+      })
+    })().catch(() => {})
+  })
 }
 
 // ---------- the changes the tools make ----------
@@ -805,11 +839,16 @@ export const register: Register = on => {
     }
   }).catch(($, e, next) => next(e))
 
-  // A fill (⌥q, a plugin), a clear, a recalled entry: the box changed size.
+  // A fill (⌥q, a plugin), a clear, a recalled entry, a long paste: the box
+  // changed size. A long paste is quoted ahead of, as a typed key is.
   on('prompt.change', async ($, e, next) => {
-    await noteMove($)
+    try {
+      if (e.origin.kind === 'engine') await quoteAheadOfPaste($, e)
+    } finally {
+      await noteMove($)
+    }
     return next(e)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'decisions' }, async $ => {
     const p = await read($, panel)
