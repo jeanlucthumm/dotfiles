@@ -2,6 +2,8 @@ Before I read these, can you potentially anticipate what I'm going to need backg
 
 Shape each decision as **Background** (just the mechanism I need to judge it), **The call** (exactly what I'm deciding, plus a proposed option only when you're relatively confident in one), **Risk** (blast radius, how it's verified, what stops it), then your recommendation and a yes/no question. One decision per message.
 
+If the `mcp__decision-panel__*` tools exist (deferred counts), put each decision on a card with `show` instead of in chat; extra cards queue. A call that needs a discussion (people, ownership) stays in chat. When I quote a line of the card and ask, improve the card with `edit` so the question no longer needs asking, and reply "·". Record my answer with `resolve`.
+
 ## What comes to me
 
 Your confidence isn't the filter; it can't see what's unwritten. Decide it yourself and tell me in one line, unless:

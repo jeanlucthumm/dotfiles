@@ -231,6 +231,7 @@ fp: {
       jl.claude.pluginDirs = [
         "~/.claude/mods/self-compact"
         "~/.claude/mods/quote-reply" # "+ quote" button: selection -> inline > quote in the draft
+        "~/.claude/mods/decision-panel" # decision card above the prompt, improved in place when quoted
       ];
 
       home.packages = [

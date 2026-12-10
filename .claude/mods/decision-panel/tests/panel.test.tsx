@@ -1,0 +1,187 @@
+import { expect, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+const BAND = {
+  plugin: 'decision-panel',
+  component: 'AbovePrompt',
+  requestId: 'band',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 30,
+    bodyColumns: 100,
+    scroll: { offset: 0, bodyRows: 29 },
+    view: {},
+  },
+} as const
+
+// Decision 1 from the "mcp ⑂ extensions" session, as JL got it.
+const DECISION_1 = {
+  title: "What library-tool tells ChatGPT's model",
+  fyi: [
+    "**Statsig gates:** created by hand, per your rule that agents never write to Statsig. It's still your task: the library gate on staging only, targeted by user ID, plus the kill gate.",
+    "**Screenshot permission (library-route):** keep the current check. It's the same one web's own screenshot route uses, and there's a TODO to move it to a proper central policy. Code owners see it in review, and it's cheap to change.",
+    "**Run during an agent turn (live-route):** accepted. It's rare and reversible.",
+    "**The ChatGPT tunnel run:** not a decision. It just needs you at the keyboard for about 45 minutes.",
+  ],
+  background:
+    'The Library sends text that only the model sees. The tool description decides when the model opens the library. The lead text tells it what it\'s looking at. When you open a project, a hidden note tells it what "this" refers to.\n\n' +
+    'You approved the early texts as recommended, including that library replIds count as valid. The build then added the new lines below. Nothing would show us if they made the model worse, and ChatGPT\'s review snapshots the tool description when we submit.',
+  extra: [
+    {
+      id: 'lines',
+      title: 'New lines, verbatim',
+      body: [
+        '1. **A project you can view but not edit, that can be copied:** "They can view it but not edit it, so update_app_using_prompt and ask_question don\'t apply to it. When they ask to change "this", offer to remix it into a copy they can edit: create_app_from_prompt with sourceReplId <id>."',
+        '2. **A project you can\'t edit or copy:** "…tell them they can only view it, and offer to build something like it with create_app_from_prompt."',
+        '3. **An empty library, or a search with no results:** "Nothing in the user\'s Replit <tab> matched "<query>". Offer to build it with create_app_from_prompt." / "The user has nothing in their Replit <tab> yet. Offer to build something with create_app_from_prompt."',
+        '4. **The tool description:** "Open the user\'s Replit Library as an interactive browser: their projects, or the apps, slide decks, designs and design systems built inside them, with thumbnails and a click-through live preview. Use this when the user wants to see, browse, find, or show their Replit work (e.g. "show my Replit projects", "open my slides on Replit", "find my design system"). The widget also lets the user start a new project. Prefer search_apps when you only need a replId and nothing should be shown."',
+        '5. **No personal workspace:** "The user\'s Replit account has no personal workspace, so the library has nothing to show. Reconnecting Replit and choosing a team workspace makes the library show that workspace."',
+      ].join('\n'),
+    },
+  ],
+  call: 'Ship these five as written, or edit some first.',
+  risk: [
+    '- Remix only ever comes as an offer after the user asks to change something they can\'t edit. Copying is web\'s own behavior for viewers, and `sourceReplId` already exists on main.',
+    '- Each line is a one-line constant, so edits are cheap until we submit. After that, changing the description means another review.',
+    "- Tomorrow's ChatGPT run exercises lines 1 to 3.",
+  ].join('\n'),
+  recommendation: "Ship all five as written. They follow web's behavior and point the model only at tools that already exist.",
+  question: 'Ship them as written? (yes, or name the lines to change)',
+}
+
+const DECISION_2 = {
+  title: 'Second decision',
+  background: 'Some mechanism.',
+  call: 'Do the thing.',
+  risk: 'Small.',
+  question: 'Do it?',
+}
+
+// Everything the engine answers beneath the plugin, with the files it writes.
+function engine(on: On) {
+  const files: Record<string, string> = {}
+  const submitted: string[] = []
+  on('tool.register', (_, e) => ({ value: { tool: `mcp__decision-panel__${e.name}` } }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.id', () => ({ value: 'sess-1' }))
+  on('fs.list', () => ({ value: [] }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  // A file never written reads empty, which the plugin takes as nothing saved.
+  on('fs.read', (_, e) => ({ value: files[e.path] ?? '' }))
+  on('fs.write', (_, e) => {
+    files[e.path] = e.text
+    return { value: undefined }
+  })
+  on('clock.after', () => ({ value: undefined }))
+  on('ui.scroll', () => ({}))
+  on('ui.toast', () => ({ value: undefined }))
+  on('prompt.submit', (_, e) => {
+    submitted.push(e.text)
+    return { text: e.text, context: e.context }
+  })
+  return { files, submitted }
+}
+
+const tool = (name: string) => `mcp__decision-panel__${name}`
+
+test('a decision shows, is improved in place, and is resolved', async ($, on) => {
+  const { files } = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const shown = await $.tool.call({ tool: tool('show'), ...DECISION_1 } as never)
+  expect(JSON.stringify(shown)).toContain('Shown in JL')
+  const queued = await $.tool.call({ tool: tool('show'), ...DECISION_2 } as never)
+  expect(JSON.stringify(queued)).toContain('Queued as')
+
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    expect((await ui.find({ type: 'Text', text: /Decision 1 of 2/ }))?.text).toBe('Decision 1 of 2')
+    expect(await ui.find({ type: 'Text', text: /Ship them as written/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', key: 'later' })).toBeDefined()
+    await ui.unmount()
+  }
+
+  // He quotes the stale Statsig line and asks about it.
+  const sent = await $.prompt.submit({
+    text: "> Statsig gates: created by hand, per your rule that agents never write to Statsig.\n\nisn't this out of date?",
+    wait: false,
+    origin: { kind: 'composer' },
+  })
+  const context = 'context' in sent ? (sent.context ?? []).join('\n') : ''
+  expect(context).toContain('He quoted its Decided without you')
+
+  const edited = await $.tool.call({
+    tool: tool('edit'),
+    note: 'Statsig: agents create gates via reviewed manifests now',
+    edits: [
+      {
+        section: 'fyi',
+        old: "created by hand, per your rule that agents never write to Statsig. It's still your task: the library gate on staging only, targeted by user ID, plus the kill gate.",
+        new: 'an agent creates them through reviewed `statsig/` manifests. Targeting and enablement stay yours: the library gate on staging only, targeted by user ID, plus the kill gate.',
+      },
+    ],
+  } as never)
+  expect(JSON.stringify(edited)).toContain('now v2')
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  // The card carries the new text and no change marks; the note is history only.
+  expect(await ui.find({ type: 'Text', text: /Statsig: agents create/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /●/ })).toBeUndefined()
+  expect((await ui.find({ type: 'Markdown', text: /reviewed `statsig\/` manifests/ }))).toBeDefined()
+  await ui.unmount()
+
+  // An edit naming text that isn't there is refused with a reason.
+  const bad = await $.tool.call({
+    tool: tool('edit'),
+    note: 'x',
+    edits: [{ section: 'risk', old: 'not on the card', new: 'y' }],
+  } as never)
+  expect(JSON.stringify(bad)).toContain('old text not found')
+
+  const resolved = await $.tool.call({ tool: tool('resolve'), answer: 'yes, ship all five' } as never)
+  expect(JSON.stringify(resolved)).toContain('Next card up: \\"Second decision\\"')
+  const archive = Object.entries(files).find(([path]) => path.includes('/decided/'))
+  expect(archive?.[1]).toContain('**Answer**')
+  expect(archive?.[1]).toContain('yes, ship all five')
+  expect(archive?.[1]).toContain('reviewed `statsig/` manifests')
+
+  const next = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await next.find({ type: 'Text', text: /Decision 2 of 2/ }))?.text).toBe('Decision 2 of 2')
+  await next.unmount()
+
+  // The queue is on disk for a restart.
+  const saved = Object.entries(files).find(([path]) => path.endsWith('/sessions/sess-1.json'))
+  expect(saved?.[1]).toContain('Second decision')
+})
+
+test('Yes in the panel resolves the card and tells the agent', async ($, on) => {
+  const { submitted } = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: tool('show'), ...DECISION_2 } as never)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: 'yes' })
+  await ui.unmount()
+
+  expect(submitted.some(t => t.includes('JL pressed Yes on decision "Second decision"'))).toBe(true)
+  const empty = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await empty.find({ type: 'Button', key: 'yes' })).toBeUndefined()
+  await empty.unmount()
+})
+
+test('a prompt with no card open carries no note', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const sent = await $.prompt.submit({ text: 'hello', wait: false, origin: { kind: 'composer' } })
+  expect('context' in sent ? (sent.context ?? []) : []).toEqual([])
+})
+
+test('a value an earlier version stored is declined', async ($, on) => {
+  engine(on)
+  on('state.get', () => ({ value: { value: { current: { title: 'old' } }, version: 1 } }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Button', key: 'yes' })).toBeUndefined()
+  await ui.unmount()
+})
