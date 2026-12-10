@@ -426,6 +426,8 @@ export const register: Register = on => {
         'in chat, and so does any call that needs a discussion (people, ownership, anything with back-and-forth). One decision per card; ' +
         'if a card is already open, this one queues behind it and comes up when he answers that one. ' +
         'Fields are markdown, and each holds only what he needs to judge the call. ' +
+        'Cards hold only what the decision turns on: live status, pending checks and answers to follow go in the chat, which JL reads ' +
+        'alongside the card; write a pending answer as a condition ("if X, ...; if not, ...") and edit the card when it lands. ' +
         'Once it is shown, reply in chat with one line naming it, not its content. ' +
         `When he later quotes a line of the card and asks about it, answer by improving the card with ${TOOLS.edit}, not in chat.`,
       inputSchema: {
@@ -470,6 +472,8 @@ export const register: Register = on => {
         'Improve a decision card in place, usually after JL quotes part of it and asks a question. Rewrite the part his ' +
         'question was about so the question no longer needs asking (add the missing mechanism, fix what was wrong or ' +
         'stale), instead of answering in chat. Keep the card short: replace, do not append a Q&A. ' +
+        'Cards hold only what the decision turns on: live status, pending checks and answers to follow go in the chat, which JL reads ' +
+        'alongside the card; write a pending answer as a condition ("if X, ...; if not, ...") and edit the card when it lands. ' +
         'Each edit names a section: fyi, background, call, risk, recommendation, an extra section\'s id, "title" or ' +
         '"question". Give body to replace it whole, or old and new to replace one exact passage of it (the source ' +
         `markdown, as ${TOOLS.read} shows it). A section id that does not exist yet is added before The call (give its title); ` +
