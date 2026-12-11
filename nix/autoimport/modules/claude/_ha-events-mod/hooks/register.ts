@@ -1,11 +1,16 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 // Home Assistant appends one JSON line per event to a file:
-//   {"v":1,"id":"<HA context id, a ULID>","kind":"home.arrive","ts":<epoch s>}
+//   {"v":1,"id":"<ULID>","kind":"home.arrive","ts":<epoch s>}
 // This mod follows the file and starts one turn per event. The line carries
-// no text: the turn is written from this table, so whoever can write the file
-// can only pick which of these sentences the model reads, and when.
-const TEXT: Record<string, string> = {
+// no text, so whoever can write the events file can only pick which kind the
+// session hears about, and when.
+//
+// The protocol (the kinds below, the line's shape) is fixed here. The wording
+// of each turn is the session's own: a JSON file in its working directory,
+// seeded with these defaults, read again at every event so edits apply at
+// once. A kind set to null there is muted; a kind left out uses its default.
+const DEFAULT_TEXT: Record<string, string> = {
   wake: 'Jean-Luc pressed the morning button: he is awake.',
   bed: 'Jean-Luc double-pressed the button: he is going to bed.',
   'home.arrive': 'Jean-Luc arrived home.',
@@ -17,6 +22,12 @@ const TEXT: Record<string, string> = {
   'tv.on': 'The Apple TV turned on (Jean-Luc is home).',
   'tv.off': 'The Apple TV turned off.',
 }
+
+const ABOUT =
+  'Wording of the [Home Assistant] turns the ha-events plugin starts in this session. ' +
+  'Keys are event kinds; each value is the text after the "[Home Assistant, <time>]" prefix, ' +
+  'so it can carry instructions too. null mutes a kind; a kind left out gets its default. ' +
+  'Read again at every event: edits apply at once. Keys starting with _ are ignored.'
 
 // Older than this, an event is dropped rather than delivered late: an "awake"
 // from hours ago must not start the morning routine.
@@ -42,32 +53,54 @@ export function parse(line: string): Event | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const { v, id, kind, ts } = value as Record<string, unknown>
   if (v !== 1 || typeof id !== 'string' || !ID.test(id)) return undefined
-  if (typeof kind !== 'string' || !(kind in TEXT)) return undefined
+  if (typeof kind !== 'string' || !(kind in DEFAULT_TEXT)) return undefined
   if (typeof ts !== 'number' || !Number.isFinite(ts)) return undefined
   return { id, kind, ts }
 }
 
-export function render(event: Event): string {
+// The session's wording for a kind: its text, null when muted.
+export function wording(file: string | undefined, kind: string): string | null {
+  const fallback = DEFAULT_TEXT[kind] ?? kind
+  if (file === undefined) return fallback
+  let table: unknown
+  try {
+    table = JSON.parse(file)
+  } catch {
+    return `${fallback} (The wording file is not valid JSON, so this is the default text.)`
+  }
+  if (typeof table !== 'object' || table === null) return fallback
+  const text = (table as Record<string, unknown>)[kind]
+  if (text === null) return null
+  return typeof text === 'string' ? text : fallback
+}
+
+export function render(event: Event, text: string): string {
   const at = new Date(event.ts * 1000).toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'America/Los_Angeles',
   })
-  return `[Home Assistant, ${at}] ${TEXT[event.kind]}`
+  return `[Home Assistant, ${at}] ${text}`
 }
 
-type Config = { file: string; wanted: string[] }
+type Config = { file: string; wording: string }
 
 async function deliver($: EngineInterface, config: Config, event: Event, seen: string[]) {
   if (seen.includes(event.id)) return
-  if (config.wanted.length > 0 && !config.wanted.includes(event.kind)) return
   const age = (await $.clock.now()) - event.ts * 1000
   if (age > (MAX_AGE_MS[event.kind] ?? DEFAULT_MAX_AGE_MS)) return
   // Marked before the submit: at most once beats a duplicate turn.
   seen.push(event.id)
   seen.splice(0, Math.max(0, seen.length - SEEN_MAX))
   await $.store.set(SEEN_KEY, seen)
-  await $.prompt.submit({ text: render(event) })
+  const file = await $.fs.read(config.wording).catch(() => undefined)
+  const text = wording(typeof file === 'string' ? file : undefined, event.kind)
+  if (text !== null) await $.prompt.submit({ text: render(event, text) })
+}
+
+async function seed($: EngineInterface, config: Config) {
+  if (await $.fs.exists(config.wording)) return
+  await $.fs.write(config.wording, JSON.stringify({ _about: ABOUT, ...DEFAULT_TEXT }, null, 2) + '\n')
 }
 
 async function follow($: EngineInterface, config: Config) {
@@ -100,16 +133,11 @@ async function follow($: EngineInterface, config: Config) {
 }
 
 export const register: Register = (on, options) => {
-  const config: Config = {
-    file: String(options.file),
-    wanted: String(options.kinds)
-      .split(',')
-      .map(kind => kind.trim())
-      .filter(Boolean),
-  }
+  const config: Config = { file: String(options.file), wording: String(options.wording) }
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
+    await seed($, config).catch(() => {})
     // Runs for the session's life; the module unloading is its only way out,
     // and rejects whatever it was waiting on.
     follow($, config).catch(() => {})
