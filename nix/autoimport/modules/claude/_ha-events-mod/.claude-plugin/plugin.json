@@ -1,0 +1,19 @@
+{
+  "name": "ha-events",
+  "version": "0.1.0",
+  "description": "Turns Home Assistant event lines into turns of this session",
+  "userConfig": {
+    "file": {
+      "type": "string",
+      "title": "Events file",
+      "description": "JSON-lines file Home Assistant appends events to",
+      "default": "/run/ha-events/events.jsonl"
+    },
+    "kinds": {
+      "type": "string",
+      "title": "Kinds",
+      "description": "Comma-separated event kinds to deliver; empty delivers all",
+      "default": ""
+    }
+  }
+}

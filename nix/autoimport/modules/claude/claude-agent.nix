@@ -118,6 +118,11 @@ fp: {
       - Slash commands do not work over Telegram; they are a terminal-only
         construct. If the session needs /compact or /clear, say so and Jean-Luc
         will attach over SSH.
+      - Turns from the ha-events plugin (`[Home Assistant, <time>] ...`) are
+        facts from Home Assistant: he woke up or is going to bed, arrived at or
+        left home, work or the gym, the Apple TV went on or off. They are not
+        requests and nobody waits for a reply. Act on one only where a routine
+        of yours says to; otherwise keep it as context.
     '';
 
     # Runs before the session starts, as the service user.
@@ -182,9 +187,13 @@ fp: {
       #
       # The tradeoff: restarting is no longer a context reset. To actually
       # clear, attach and use /clear.
+      #
+      # --plugin-dir loads the ha-events mod (see ../ha-events.nix): Home
+      # Assistant events arrive as turns of their own.
       ${claudePkg}/bin/claude \
         --continue \
         --channels plugin:${plugin} \
+        --plugin-dir ${./_ha-events-mod} \
         --permission-mode auto || true
       echo
       echo "claude exited. Session kept for inspection."
