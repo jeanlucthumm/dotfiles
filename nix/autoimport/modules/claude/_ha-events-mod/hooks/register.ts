@@ -9,7 +9,11 @@ import type { EngineInterface, Register } from 'claude-code'
 // The protocol (the kinds below, the line's shape) is fixed here. The wording
 // of each turn is the session's own: a JSON file in its working directory,
 // seeded with these defaults, read again at every event so edits apply at
-// once. A kind set to null there is muted; a kind left out uses its default.
+// once. A kind set to null there is muted; a kind left out uses its default;
+// `_prefix` sets what goes before the text, {time} the event's local time.
+// The harness's own frame already names the plugin, so the default prefix is
+// just the time.
+const DEFAULT_PREFIX = '[{time}]'
 const DEFAULT_TEXT: Record<string, string> = {
   wake: 'Jean-Luc pressed the morning button: he is awake.',
   bed: 'Jean-Luc double-pressed the button: he is going to bed.',
@@ -24,10 +28,10 @@ const DEFAULT_TEXT: Record<string, string> = {
 }
 
 const ABOUT =
-  'Wording of the [Home Assistant] turns the ha-events plugin starts in this session. ' +
-  'Keys are event kinds; each value is the text after the "[Home Assistant, <time>]" prefix, ' +
-  'so it can carry instructions too. null mutes a kind; a kind left out gets its default. ' +
-  'Read again at every event: edits apply at once. Keys starting with _ are ignored.'
+  'Wording of the Home Assistant turns the ha-events plugin starts in this session. ' +
+  'Keys are event kinds; each value is the text after the prefix, so it can carry instructions too. ' +
+  'null mutes a kind; a kind left out gets its default. _prefix is the prefix; {time} in it becomes ' +
+  'the local time of the event. Read again at every event: edits apply at once.'
 
 // Older than this, an event is dropped rather than delivered late: an "awake"
 // from hours ago must not start the morning routine.
@@ -58,29 +62,28 @@ export function parse(line: string): Event | undefined {
   return { id, kind, ts }
 }
 
-// The session's wording for a kind: its text, null when muted.
-export function wording(file: string | undefined, kind: string): string | null {
-  const fallback = DEFAULT_TEXT[kind] ?? kind
-  if (file === undefined) return fallback
-  let table: unknown
-  try {
-    table = JSON.parse(file)
-  } catch {
-    return `${fallback} (The wording file is not valid JSON, so this is the default text.)`
+// The turn for an event in the session's wording; null when its kind is muted.
+export function turn(file: string | undefined, event: Event): string | null {
+  let table: Record<string, unknown> = {}
+  let note = ''
+  if (file !== undefined) {
+    try {
+      const parsed: unknown = JSON.parse(file)
+      if (typeof parsed === 'object' && parsed !== null) table = parsed as Record<string, unknown>
+    } catch {
+      note = ' (The wording file is not valid JSON, so this is the default text.)'
+    }
   }
-  if (typeof table !== 'object' || table === null) return fallback
-  const text = (table as Record<string, unknown>)[kind]
+  const text = table[event.kind]
   if (text === null) return null
-  return typeof text === 'string' ? text : fallback
-}
-
-export function render(event: Event, text: string): string {
+  const prefix = typeof table._prefix === 'string' ? table._prefix : DEFAULT_PREFIX
+  const body = typeof text === 'string' ? text : (DEFAULT_TEXT[event.kind] ?? event.kind)
   const at = new Date(event.ts * 1000).toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'America/Los_Angeles',
   })
-  return `[Home Assistant, ${at}] ${text}`
+  return `${prefix.replaceAll('{time}', at)} ${body}${note}`.trim()
 }
 
 type Config = { file: string; wording: string }
@@ -94,13 +97,13 @@ async function deliver($: EngineInterface, config: Config, event: Event, seen: s
   seen.splice(0, Math.max(0, seen.length - SEEN_MAX))
   await $.store.set(SEEN_KEY, seen)
   const file = await $.fs.read(config.wording).catch(() => undefined)
-  const text = wording(typeof file === 'string' ? file : undefined, event.kind)
-  if (text !== null) await $.prompt.submit({ text: render(event, text) })
+  const text = turn(typeof file === 'string' ? file : undefined, event)
+  if (text !== null) await $.prompt.submit({ text })
 }
 
 async function seed($: EngineInterface, config: Config) {
   if (await $.fs.exists(config.wording)) return
-  await $.fs.write(config.wording, JSON.stringify({ _about: ABOUT, ...DEFAULT_TEXT }, null, 2) + '\n')
+  await $.fs.write(config.wording, JSON.stringify({ _about: ABOUT, _prefix: DEFAULT_PREFIX, ...DEFAULT_TEXT }, null, 2) + '\n')
 }
 
 async function follow($: EngineInterface, config: Config) {
