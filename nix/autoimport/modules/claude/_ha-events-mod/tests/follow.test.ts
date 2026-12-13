@@ -60,8 +60,8 @@ test('fresh known events become turns; stale, unknown and junk lines do not', as
   await clock.settle()
   expect(spawns[0]).toEqual(['tail', '-n', '50', '-F', '/run/ha-events/events.jsonl'])
   expect(submitted).toEqual([
-    '[Home Assistant, 9:11 AM] Jean-Luc pressed the morning button: he is awake.',
-    '[Home Assistant, 9:10 AM] Jean-Luc arrived at the gym.',
+    '[9:11 AM] Jean-Luc pressed the morning button: he is awake.',
+    '[9:10 AM] Jean-Luc arrived at the gym.',
   ])
 
   // tail exits: the mod restarts it after a second and the replay delivers nothing twice.
@@ -74,7 +74,7 @@ test('ids delivered by an earlier session are not delivered again', async ($, on
   const { clock, submitted } = engine(on, { seen: [A] })
   await $.session.start(START)
   await clock.settle()
-  expect(submitted).toEqual(['[Home Assistant, 9:10 AM] Jean-Luc arrived at the gym.'])
+  expect(submitted).toEqual(['[9:10 AM] Jean-Luc arrived at the gym.'])
 })
 
 test('a missing wording file is seeded with the defaults', async ($, on) => {
@@ -91,8 +91,16 @@ test('the wording file sets the text, and null mutes a kind', async ($, on) => {
   const { clock, submitted, files } = engine(on, { wording })
   await $.session.start(START)
   await clock.settle()
-  expect(submitted).toEqual(['[Home Assistant, 9:11 AM] He is up. Run the morning routine.'])
+  expect(submitted).toEqual(['[9:11 AM] He is up. Run the morning routine.'])
   expect(files.get('ha-events.json')).toBe(wording) // not overwritten
+})
+
+test('_prefix in the wording file replaces the default prefix', async ($, on) => {
+  const wording = JSON.stringify({ _prefix: '[hass {time}]', wake: 'up' })
+  const { clock, submitted } = engine(on, { wording })
+  await $.session.start(START)
+  await clock.settle()
+  expect(submitted[0]).toBe('[hass 9:11 AM] up')
 })
 
 test('a broken wording file falls back to the default text and says so', async ($, on) => {
@@ -100,7 +108,7 @@ test('a broken wording file falls back to the default text and says so', async (
   await $.session.start(START)
   await clock.settle()
   expect(submitted[0]).toBe(
-    '[Home Assistant, 9:11 AM] Jean-Luc pressed the morning button: he is awake. ' +
+    '[9:11 AM] Jean-Luc pressed the morning button: he is awake. ' +
       '(The wording file is not valid JSON, so this is the default text.)',
   )
 })
