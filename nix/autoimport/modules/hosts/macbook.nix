@@ -22,6 +22,8 @@ fp: {
         system.stateVersion = 4;
         system.primaryUser = "jeanluc";
 
+        programs._1password.enable = true;
+
         home-manager.users.jeanluc.imports = [
           {
             age.identityPaths = [
