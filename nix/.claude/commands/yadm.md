@@ -35,3 +35,7 @@ Do a yadm add and commit pass
   with "untracked working tree files would be overwritten": another machine had started tracking
   a file that existed here untracked. Diff it against `yadm show origin/master:<path>`; if
   identical, move it aside and pull again.
+- 2026-12-12: the signing key (`~/.ssh/id_ed25519_sk_signing`) isn't always in ssh-agent;
+  then `yadm commit` fails `device not found?`. Fix: `ssh-add ~/.ssh/id_ed25519_sk_signing`.
+  After that, `agent refused operation?` just means no touch landed in time: tell the user to
+  get ready to touch, then retry. It took two tries.
