@@ -26,3 +26,7 @@ Report back in a few lines: what you changed and why, and what you cut.
 - It flags sentences where merging came close to a new claim; check those against the source.
 
 Dated uses: `~/memory/devex/doc-readability-pass.md`.
+
+## Friction Notes
+
+- Generated explainers often ship a headless check script that asserts on exact copy (a quote, a label like "JL 4"). A rewrite has to keep those strings or update the script; one line in the brief would save the subagent finding it by test failure or by reading the script first.
