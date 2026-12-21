@@ -127,6 +127,10 @@ _: {
               name: {dir, ...}: "[${lib.escapeShellArg name}]=${lib.escapeShellArg dir}"
             )
             cfg.dirs})
+          declare -A rc_efforts=(${lib.concatMapAttrsStringSep " " (
+              name: {effort, ...}: "[${lib.escapeShellArg name}]=${effort}"
+            )
+            cfg.dirs})
           rc_spawn_inner=${pkgs.writeShellScript "rc-spawn-inner" ''
             exec ${config.jl.claude.package}/bin/claude --cloud "$RC_SPAWN_PROMPT" \
               --permission-mode auto --model "$RC_SPAWN_MODEL" \
@@ -184,6 +188,15 @@ _: {
             edits land in place -- for non-repos and Syncthing-shared trees.
           '';
         };
+        effort = lib.mkOption {
+          type = lib.types.enum ["low" "medium" "high" "xhigh" "max"];
+          default = "xhigh";
+          description = ''
+            Effort rc-spawn gives the Opus sessions it starts here, unless
+            the spawn passes --effort. Sessions started from the app keep
+            Claude Code's default.
+          '';
+        };
       };
     };
   in {
@@ -195,6 +208,7 @@ _: {
         chore = {
           dir = "/home/jeanluc/obsidian/vault/chore";
           spawn = "same-dir";
+          effort = "high";
         };
       };
       description = ''

@@ -15,39 +15,44 @@
 
 usage() {
   cat <<EOF
-Usage: rc-spawn [--model MODEL] NAME PROMPT...
-       rc-spawn [--model MODEL] NAME < prompt.txt
+Usage: rc-spawn [--model MODEL] [--effort LEVEL] NAME PROMPT...
+       rc-spawn [--model MODEL] [--effort LEVEL] NAME < prompt.txt
 
 Starts a Remote Control session under the claude-rc-NAME unit, in auto
 permission mode, and prints its session ID. The service writes the session's
 title from the prompt, so lead with what the session is for.
 
-MODEL is an alias (opus, sonnet, fable) or a full model name. Default: opus.
-Opus models run at xhigh effort; others at their own default.
+MODEL is an alias (opus, sonnet, fable) or a full model name.
+Default: claude-opus-5-6.
+
+LEVEL is low, medium, high, xhigh or max. Default: for Opus models the
+unit's effort (below); other models use their own default.
 
 Exits 1 if no session was started, 3 if one was but not under the unit (it
 then runs on a cloud machine, not this host: archive it).
 
-Names: ${!rc_dirs[*]}
+Names (Opus effort):$(for n in "${!rc_dirs[@]}"; do printf ' %s (%s)' "$n" "${rc_efforts[$n]}"; done)
 
 Message the session afterwards with: claude -p "MESSAGE" --cloud SESSION_ID
 EOF
 }
 
-model=opus
-case "${1:-}" in
-  --model)
-    [[ -n ${2:-} ]] || { usage >&2; exit 2; }
-    model=$2
-    shift 2
-    ;;
-  --model=?*)
-    model=${1#--model=}
-    shift
-    ;;
-esac
+# A full ID, not the opus alias: the packaged CLI predates Opus 5.6, so its
+# alias still means Opus 5.5. It passes the unknown ID through as is.
+model=claude-opus-5-6
 effort=
-if [[ $model == *opus* ]]; then effort=xhigh; fi
+while :; do
+  case "${1:-}" in
+    --model|--effort)
+      [[ -n ${2:-} ]] || { usage >&2; exit 2; }
+      if [[ $1 == --model ]]; then model=$2; else effort=$2; fi
+      shift 2
+      ;;
+    --model=?*) model=${1#--model=}; shift ;;
+    --effort=?*) effort=${1#--effort=}; shift ;;
+    *) break ;;
+  esac
+done
 
 name=${1:-}
 shift || true
@@ -60,6 +65,7 @@ if [[ -z $dir ]]; then
   echo "rc-spawn: no rc unit named '$name' (have: ${!rc_dirs[*]})" >&2
   exit 2
 fi
+if [[ -z $effort && $model == *opus* ]]; then effort=${rc_efforts[$name]}; fi
 
 if [[ $# -gt 0 ]]; then prompt=$*; else prompt=$(cat); fi
 [[ -n $prompt ]] || { usage >&2; exit 2; }

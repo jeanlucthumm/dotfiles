@@ -71,6 +71,8 @@
             chore = {
               dir = "/home/jeanluc/obsidian/vault/chore";
               spawn = "same-dir";
+              # Chores rarely repay xhigh's extra tokens.
+              effort = "high";
             };
           };
 
