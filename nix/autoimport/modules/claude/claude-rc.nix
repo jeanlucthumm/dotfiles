@@ -79,6 +79,7 @@ _: {
     mkUnit = name: {
       dir,
       spawn,
+      ...
     }: {
       name = "claude-rc-${name}";
       value = {
