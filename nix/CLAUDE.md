@@ -48,7 +48,7 @@ files — many files can contribute to the same module name.
 - `homeManager` — user-level
 
 Current NixOS roles: `base`, `agents`, `dev`, `graphical`, `homeServer`, `secrets`,
-`syncthing`, `theme`, `amdGpu`.
+`syncthing`, `theme`, `amdGpu`, `ailab`.
 
 Use `jlib.mkHomeManager { generic, nixos, darwin }` for Home Manager modules that
 need per-platform branches — it does conditional imports via the `system`
@@ -97,12 +97,13 @@ it lists. The NixOS reflex of `options.foo.enable` plus `mkIf` is wrong here.
 | `server-mini` | NixOS, x86_64 | Second small server |
 | `iso` | NixOS, x86_64 | Bootstrap installer ISO for nixos-anywhere |
 | `macbook` | nix-darwin, aarch64 | Personal laptop |
+| `macmini` | nix-darwin, aarch64 | Headless iCloud/Syncthing bridge, deployed with deploy-rs |
 | `developer@cloud-vm` | Home Manager only | Standalone HM for cloud dev boxes |
 
 ## Common commands
 
 - **Home Manager restart**: `sudo systemctl restart home-manager-jeanluc`
-- **Deploy server**: `deploy .#server` (only `server` is a deploy-rs node)
+- **Deploy**: `deploy .#server` or `deploy .#macmini` (the only deploy-rs nodes)
 - **Validate**: `nix flake check`
 - **Build a host without switching**: `nix build .#nixosConfigurations.<host>.config.system.build.toplevel`
 

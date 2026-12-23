@@ -1,6 +1,6 @@
 ---
 name: edit-skill
-description: Open a skill's SKILL.md in Neovide for Jean-Luc to hand edit or review, then pick up his changes when he closes the window. Trigger on "let me hand edit that skill", "open the skill in neovide/nvim", "/edit-skill <name>". NOT for authoring skills from scratch (skill-writing) or code review (review-nvim).
+description: Open a skill's SKILL.md in Neovide for Jean-Luc to hand edit or review, then pick up his changes when he closes the window. Trigger on "let me hand edit that skill", "open the skill in neovide/nvim", "/edit-skill <name>". NOT for authoring skills from scratch (skill-writing) or code review.
 disable-model-invocation: true
 ---
 
