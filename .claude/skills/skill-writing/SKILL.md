@@ -1,6 +1,6 @@
 ---
 name: skill-writing
-description: Read BEFORE writing or editing any skill or slash command (SKILL.md in ~/.claude/skills, .agents/skills, .claude/commands, plugin skills). Encodes Jean-Luc's standing rules on how skills must be written.
+description: Read BEFORE writing or editing any skill, slash command or other agent-facing text.
 ---
 
 # Writing skills
@@ -15,13 +15,12 @@ In Jean-Luc's words:
   context and have butterfly effect. The less tokens the better.
 - What's the minimal version that conveys enough information for future you to figure
   it out on its own?
+- We tend to put too much in the `description` frontmatter. It's supposed to
+  contain the trigger for the skill, not the actual contents. What the skill
+  does and how goes in the body.
 
-Two additions:
-
-- The `description` frontmatter is the trigger surface, not a summary. Write
-  it for the moment of deciding whether to load the skill: concrete trigger
-  phrases, and what it is NOT for when misfires are likely. Keep it short since
-  its loaded into every session's preamble.
+Descriptions load into every session, so that's where extra words cost the
+most. Say what it's NOT for only when misfires are likely.
 
 ## Pointers from hand edits
 
