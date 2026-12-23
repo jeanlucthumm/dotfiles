@@ -74,7 +74,8 @@ Human attention is the most precious resources.
 ## Oncall
 
 - When investigating an incident, mark claims in-chat as measured or inferred.
-- Be careful contradicting human input from Slack. You must be absolutely sure.
+- Contradict human input from Slack only when you have measured it yourself, and show the
+  measurement. If you only inferred it, raise it as a question.
 
 ## Friction and Skills
 
