@@ -14,8 +14,9 @@ folders keep their own `## Index` in their CLAUDE.md/AGENTS.md. For open-ended s
 
 ### Updating memory
 
-Memory updates are first-class work — do them as milestones land (a PR merged, an
-investigation concluded, a decision made), not as an afterthought:
+Memory updates are first-class work, not an afterthought. Do them when a milestone lands (a PR
+merged, an investigation concluded, a decision made, ...), and leave the docs alone in between:
+constant edits clutter the session.
 
 - Record outcomes in the project's home doc in ~/memory/projects. Focus on the big
   picture and final state, not debugging detours or specific tech details.
