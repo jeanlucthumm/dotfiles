@@ -32,7 +32,7 @@ the second agent never hears what the first one found — not that the
 two run at the same time.
 
 Decisions that belong to the user (rollout shape, testing strategy,
-review model) get elicited explicitly, batched via AskUserQuestion, not
+which subgraphs need a domain expert) get elicited explicitly, batched via AskUserQuestion, not
 buried in prose. An unanswered elicitation is not a settled decision.
 
 ## The output
@@ -53,6 +53,7 @@ load-bearing:
   where they land; review decks and PR bodies reuse them.
 - Risk carriers named: which nodes also get the full /code-review on top
   of two-lens, and that reviews gate merges, never development.
+- Any subgraph carved out for a domain expert, and who approves its sheet.
 - Which nodes get a deslop pass: the user-level `deslop` skill, not a
   project's own variant. It runs last, after any code review, since review
   fixes add code.

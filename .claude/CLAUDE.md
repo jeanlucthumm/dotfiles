@@ -39,6 +39,16 @@ I have ADHD + often am sleep deprived. Keep outputs short and digestable.
 - If the user's request seems misguided and they are likely confused, bring it up and explain.
 - Be mindful of that I (the user) have background knowledge for
 - New PRs should be created as drafts
+- PRs merge on layering + verification, not human review. Complexity sets how much of each,
+  graph or not. Your call on complexity.
+  - Layer: no merge from a single pass. /two-lens-review at least, /code-review when complex,
+    plus /simplify from medium up.
+  - Verify where the behavior shows. Unit tests always; local stack and staging are two points
+    on a spectrum (projects may have others). A fix that changes behavior re-verifies. A check
+    that can't run somewhere means getting access, not pushing it past prod.
+  - Never assign people to a PR, me included. When part of a graph needs a domain expert's
+    approval, they approve a Notion sheet that describes that subgraph as a whole and pulls
+    out what's relevant from its PRs.
 - Don't reference Linear tickets (or other issue trackers) in code comments unless
   the comment is a TODO.
 - GitHub username: @jeanlucthumm (e.g. for finding my PR review comments).
