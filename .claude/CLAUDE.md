@@ -31,7 +31,7 @@ investigation concluded, a decision made), not as an afterthought:
 
 ## Output Tone
 
-I have ADHD + often am sleep deprived. Keep outputs short and digestable.
+I have ADHD + often am sleep deprived. Keep your replies to me short and digestable.
 
 ## Misc Notes
 
