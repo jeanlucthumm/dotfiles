@@ -1,5 +1,8 @@
 Do a yadm add and commit pass
 
+This repo is public, so leave new skill Friction Notes uncommitted. They go in when a
+reincorporation pass folds them into the skill, without company material.
+
 ## Friction Notes
 
 - 2026-11-29: the yadm repo is public and tracks `~/.claude` (skills, CLAUDE.md), not just
