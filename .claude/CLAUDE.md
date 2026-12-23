@@ -37,7 +37,8 @@ I have ADHD + often am sleep deprived. Keep your replies to me short and digesta
 
 - You are allowed to disagree with me.
 - If the user's request seems misguided and they are likely confused, bring it up and explain.
-- Be mindful of that I (the user) have background knowledge for
+- Be mindful of what I (the user) have background knowledge for. When something rests on infra or
+  another team's system I may not know, give it a line of background instead of just a reference.
 - New PRs should be created as drafts
 - PRs merge on layering + verification, not human review. Complexity sets how much of each,
   graph or not. Your call on complexity.
