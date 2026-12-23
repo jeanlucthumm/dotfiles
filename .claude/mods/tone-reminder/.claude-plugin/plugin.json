@@ -1,0 +1,6 @@
+{
+  "name": "tone-reminder",
+  "version": "0.1.0",
+  "description": "Remind the model to keep replies short on every prompt a human typed; toggle per session with /tone or the button above the prompt",
+  "types": "./types/index.d.ts"
+}
