@@ -6,7 +6,7 @@ We keep project context (md files) in ~/memory/projects.
 
 When working on a PR and it seems like its part of a bigger project, you may find more context
 in there. Start from the `## Index` in ~/memory/projects/CLAUDE.md — don't ls/glob; project
-folders keep their own `## Index` in their CLAUDE.md/AGENTS.md. For open-ended searches use
+folders keep their own `## Index` in their CLAUDE.md. For open-ended searches use
 `~/memory/bm25.py <directory> "<query>"` (`-k N`, `--full`).
 
 - Before writing a doc, review ask or message for a specific person, read
