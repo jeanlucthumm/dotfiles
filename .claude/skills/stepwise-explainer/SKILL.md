@@ -1,6 +1,6 @@
 ---
 name: stepwise-explainer
-description: Step through anything with Jean-Luc one small visual card at a time, paced by his acks, in a terminal-browser split pane. Owns the deck mechanic only; the caller (another skill like graph-review, or the conversation) decides what the cards contain. Bare invocations default to teaching a system or design.
+description: Step through anything with Jean-Luc one small visual card at a time, paced by his acks, in a terminal-browser split pane. Owns the deck mechanic only; the caller (another skill, or the conversation) decides what the cards contain. Bare invocations default to teaching a system or design.
 disable-model-invocation: true
 ---
 
