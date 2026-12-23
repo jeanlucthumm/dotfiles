@@ -1,6 +1,6 @@
 ---
 name: doc-simplify
-description: Readability pass on a human-facing doc (Notion page, local file, HTML explainer, artifact) by a fresh background subagent that rewrites it for its reader. Trigger on "/doc-simplify", "make this easier to digest", or before a doc goes out to readers. Not for memory/plan docs' one-home-per-fact cleanup (/plan-simplify) or for code (/simplify, /deslop).
+description: Use for "/doc-simplify", "make this easier to digest", or before a human-facing doc goes out to readers. Not for memory or plan docs (/plan-simplify) or code (/simplify, /deslop).
 ---
 
 The subagent gets almost no context on purpose. It reads the doc cold, the way its reader will; the author's context is what makes a doc hard to read. Guardrails say only what must survive, everything else is its call.

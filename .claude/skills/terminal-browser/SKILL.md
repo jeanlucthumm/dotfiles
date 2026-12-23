@@ -1,6 +1,6 @@
 ---
 name: terminal-browser
-description: Show the user a URL, HTML or Markdown file in a browser pane inside their kitty terminal and drive it programmatically. Use when the user wants to see something without leaving the terminal, or for split-pane show-and-tell. Not for testing in Chrome.
+description: Use when the user wants to see a URL, HTML or Markdown file without leaving the terminal, or for split-pane show-and-tell. Not for testing in Chrome.
 ---
 
 `terminal-browser open <url|file>` shows a page in a kitty pane; `terminal-browser action --browser <key> -- <agent-browser cmd>` drives it (snapshot, click @eN, eval, screenshot, wait --fn). Reference: `terminal-browser help`, `terminal-browser <cmd> --help`.

@@ -1,6 +1,6 @@
 ---
 name: places
-description: Google Maps from the shell — place ratings and reviews, "X near Y", travel times with live traffic, transit directions. Use instead of browsing Maps or Yelp.
+description: Use for place ratings and reviews, "X near Y", travel times with live traffic, or transit directions, instead of browsing Maps or Yelp.
 allowed-tools: Bash(places:*)
 ---
 

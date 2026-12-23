@@ -1,6 +1,6 @@
 ---
 name: get-key
-description: API keys and website logins for agents on `server`. Use when a script, API call or MCP server needs a key, or a site needs a login. Not for Anthropic/Claude auth.
+description: Use on `server` when a script, API call or MCP server needs a key, or a site needs a login. Not for Anthropic/Claude auth.
 allowed-tools: Bash(get-key:*)
 ---
 

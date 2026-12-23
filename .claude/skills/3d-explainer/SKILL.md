@@ -1,6 +1,6 @@
 ---
 name: 3d-explainer
-description: Build an orbit-able 3D HTML explainer of a system — services as buildings on layered platforms, animated data flows between them. Use when the user asks for a 3D explainer/visualization of an architecture or topology, or when an html-explainer subject is fundamentally spatial (layers, cells, fleets, request paths across many services). For flat/document-style subjects use html-explainer instead.
+description: Use when the user asks for a 3D explainer or visualization of an architecture, or when an explainer's subject is fundamentally spatial (layers, cells, fleets, request paths across many services). Not for flat or document-style subjects (html-explainer).
 ---
 
 # 3D explainers

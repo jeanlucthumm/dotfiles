@@ -1,6 +1,6 @@
 ---
 name: graph-create
-description: Turn a scoped project into a PR-sized implementation graph (a plan doc that /graph-execute can run). Trigger: "implementation graph", "plan the PR graph", or when a project is about to move from research to multi-PR execution. Not for single-PR work or for research that has no execution phase behind it.
+description: Use for "implementation graph", "plan the PR graph", or when a project is about to move from research to multi-PR execution. Not for single-PR work or for research that has no execution phase behind it.
 ---
 
 The output is a plan doc that /graph-execute can run without you in the

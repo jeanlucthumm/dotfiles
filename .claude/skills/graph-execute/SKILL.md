@@ -1,6 +1,6 @@
 ---
 name: graph-execute
-description: Coordinate execution of a PR-sized implementation graph (plan doc from /graph-create). Trigger: "start the graph", "continue the graph", or resuming graph coordination after compaction. The session becomes a coordinator that launches node jobs; not for single-PR work, and not a Workflow (workflow agents cannot spawn the reviewer subagents nodes need).
+description: Use for "start the graph", "continue the graph", or resuming graph coordination after compaction. Not for single-PR work, and don't run a graph as a Workflow instead.
 ---
 
 Input: a plan doc satisfying the /graph-create contract. The doc is the

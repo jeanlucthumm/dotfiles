@@ -1,6 +1,6 @@
 ---
 name: session-peek
-description: Read-only status of another local Claude Code session from its transcript, without messaging it. Use for "peek at X", "what's X doing", "is X stuck", "status board", "what's everyone doing", or re-learning what a peer did after compaction. NOT for asking a peer a question or for a judgment call (SendMessage that), and not for past-conversation search (search-conversations).
+description: Use for "peek at X", "what's X doing", "is X stuck", "status board", "what's everyone doing", or re-learning what a peer session did after compaction. Not for asking a peer something (SendMessage) or searching past conversations (search-conversations).
 ---
 
 `python3 ~/.claude/skills/session-peek/peek.py <name|uuid-prefix> [-n 6] [--since 2h] [--tools]`

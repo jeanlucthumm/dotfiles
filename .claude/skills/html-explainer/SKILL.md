@@ -1,6 +1,6 @@
 ---
 name: html-explainer
-description: Use when building an HTML explainer — an interactive, single-file HTML document explaining a system, design, decision, or investigation. Trigger BEFORE writing any explainer HTML, including when the user says "explainer", "HTML explainer", or asks to visualize/present findings as a shareable HTML page.
+description: Use BEFORE writing any explainer HTML, including when the user says "explainer", "HTML explainer", or asks to visualize or present findings as a shareable HTML page.
 argument-hint: "[--split] [--live]"
 ---
 

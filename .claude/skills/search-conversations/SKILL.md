@@ -1,6 +1,6 @@
 ---
 name: search-conversations
-description: Full-text search over past Claude Code conversations (the local JSONL transcripts). Use for "did we discuss X", "find that session/conversation about X", or recalling prior work that isn't in memory or ~/memory. NOT for ~/memory project docs (use ~/memory/bm25.py) or for resuming a session by name (/resume).
+description: Use for "did we discuss X", "find that session/conversation about X", or recalling prior work that isn't in memory or ~/memory. Not for ~/memory docs (~/memory/bm25.py) or resuming a session by name (/resume).
 ---
 
 # Search past conversations

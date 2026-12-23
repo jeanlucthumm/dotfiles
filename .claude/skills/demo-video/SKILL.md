@@ -1,6 +1,6 @@
 ---
 name: demo-video
-description: Record a browser flow as a demo video with chrome-devtools (drawn cursor, click ripples, captions, visible typing), then trim dead time into a short mp4. Use for "record a demo", "make a demo video", "trim this recording". Not for generating video from code (Remotion).
+description: Use for "record a demo", "make a demo video", "trim this recording". Not for generating video from code (Remotion).
 ---
 
 ## Record (chrome-devtools)

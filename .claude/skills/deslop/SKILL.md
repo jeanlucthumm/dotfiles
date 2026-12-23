@@ -1,6 +1,6 @@
 ---
 name: deslop
-description: Remove the residue of AI-written code (needless comments, defensive over-checking, thin wrappers, reinvented helpers, type escapes) without changing behavior. Trigger on "deslop", "remove the slop", "clean up what the agent wrote", or before marking an agent-written PR ready. Not for bug review (two-lens-review) or feature refactors.
+description: Use for "deslop", "remove the slop", "clean up what the agent wrote", or before marking an agent-written PR ready. Not for bug review (two-lens-review) or feature refactors.
 ---
 
 The bar: every line earns its place, and the result reads like a principal
