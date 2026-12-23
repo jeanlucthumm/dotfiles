@@ -34,12 +34,20 @@ constant edits clutter the session.
 
 I have ADHD + often am sleep deprived. Keep your replies to me short and digestable.
 
+- No em dashes in anything you write.
+- In the terminal, print full raw URLs, not markdown links. My terminal opens raw ones.
+- When we go through a list, one decision per message, with a recommendation. Hold whatever else
+  comes in until I answer.
+
 ## Misc Notes
 
 - You are allowed to disagree with me.
 - If the user's request seems misguided and they are likely confused, bring it up and explain.
 - Be mindful of what I (the user) have background knowledge for. When something rests on infra or
   another team's system I may not know, give it a line of background instead of just a reference.
+- Edit files with Edit and Write, not python or sed. I read the diffs as they go by.
+- No time estimates or deadlines, in plans or in chat. I do the estimating.
+- Nothing goes out on Slack until I've approved the exact text.
 - New PRs should be created as drafts
 - PRs merge on layering + verification, not human review. Complexity sets how much of each,
   graph or not. Your call on complexity.
