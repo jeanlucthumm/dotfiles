@@ -75,8 +75,9 @@ unstack and relink.
 
 Every node runs the two-lens-review skill (two read-only reviewer
 subagents, verified findings, one fixup round) before drafting its PR.
-It is often missing from a job's in-context skill list; launch prompts
-say it exists in the skills folder so jobs don't conclude otherwise.
+Launch prompts say "load two-lens-review with the Skill tool; it exists
+even if unlisted". Don't give its path or cite its friction notes: jobs
+then read the file with cat instead of loading the skill.
 The job acts on two-lens findings itself; they never come to you.
 Launch prompts also point PR bodies at the pr-description skill.
 Risk carriers, named in the plan, also get /code-review, fired by the job
