@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Window frame for demo_trim.py render --frame. Dollar-prefixed string.Template placeholders are filled per render.
+     The content area is a placeholder: the video is laid over it with matching rounded bottom corners. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; }
+  body { background: $bg; font-family: system-ui, -apple-system, sans-serif; }
+  .win {
+    position: absolute; left: ${x}px; top: ${y}px; width: ${ww}px; height: ${wh}px;
+    border-radius: ${r}px; overflow: hidden; background: $bar; box-shadow: $shadow;
+  }
+  .bar { height: ${tb}px; position: relative; background: $bar; border-bottom: 1px solid $divider; box-sizing: border-box; }
+  .lights { position: absolute; left: ${lx}px; top: ${ly}px; display: flex; gap: ${lgap}px; }
+  .lights i { width: ${ld}px; height: ${ld}px; border-radius: 50%; box-sizing: border-box; }
+  .title {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: $text; font-size: 13px; font-weight: 600;
+  }
+  .content { height: calc(100% - ${tb}px); background: #fff; }
+  .win::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: $ring; pointer-events: none; }
+</style>
+</head>
+<body>
+  <div class="win">
+    <div class="bar">
+      <div class="lights">
+        <i style="background:#ff5f57;border:.5px solid $redge"></i>
+        <i style="background:#febc2e;border:.5px solid $yedge"></i>
+        <i style="background:#28c840;border:.5px solid $gedge"></i>
+      </div>
+      <div class="title">$wtitle</div>
+    </div>
+    <div class="content"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "meeting-copilot",
+  "version": "0.1.0",
+  "description": "Side pane for the live meeting copilot: one card Claude replaces, plus a live transcript tail",
+  "types": "./types/index.d.ts"
+}

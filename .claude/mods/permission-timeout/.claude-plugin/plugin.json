@@ -1,0 +1,1 @@
+{ "name": "permission-timeout", "version": "0.1.0", "description": "Denies a tool call whose approval prompt has gone unanswered for an hour, and tells the session and JL" }
