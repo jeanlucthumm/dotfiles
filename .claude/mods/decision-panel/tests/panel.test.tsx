@@ -17,34 +17,34 @@ const BAND = {
   },
 } as const
 
-// Decision 1 from the "mcp ⑂ extensions" session, as JL got it.
+// A made-up decision about a recipe app, as long as a real one.
 const DECISION_1 = {
-  title: "What library-tool tells ChatGPT's model",
+  title: "What the recipe tool tells ChatGPT's model",
   fyi: [
-    "**Statsig gates:** created by hand, per your rule that agents never write to Statsig. It's still your task: the library gate on staging only, targeted by user ID, plus the kill gate.",
-    "**Screenshot permission (library-route):** keep the current check. It's the same one web's own screenshot route uses, and there's a TODO to move it to a proper central policy. Code owners see it in review, and it's cheap to change.",
-    "**Run during an agent turn (live-route):** accepted. It's rare and reversible.",
-    "**The ChatGPT tunnel run:** not a decision. It just needs you at the keyboard for about 45 minutes.",
+    "**Feature flags:** created by hand, per your rule that agents never write to the flag service. It's still your task: the recipe flag on the test site only, targeted by user ID, plus the off switch.",
+    "**Photo uploads (photo-route):** keep the current size limit. It's the same one the site's own upload form uses, and it matches what the image host accepts today. Anyone reading the code will see it there, and it's cheap to change.",
+    "**Run during a sync (sync-route):** accepted. It's rare and reversible.",
+    "**The ChatGPT dry run:** not a decision. It just needs you at the keyboard for about 45 minutes.",
   ],
   background:
-    'The Library sends text that only the model sees. The tool description decides when the model opens the library. The lead text tells it what it\'s looking at. When you open a project, a hidden note tells it what "this" refers to.\n\n' +
-    'You approved the early texts as recommended, including that library replIds count as valid. The build then added the new lines below. Nothing would show us if they made the model worse, and ChatGPT\'s review snapshots the tool description when we submit.',
+    'The cookbook sends text that only the model sees. The tool description decides when the model opens the cookbook. The lead text tells it what it\'s looking at. When you open a recipe, a hidden note tells it what "this" refers to.\n\n' +
+    'You approved the early texts as recommended, including that shared recipe IDs count as valid. The build then added the new lines below. Nothing would show us if they made the model worse, and the app store keeps a copy of the tool description when we submit.',
   extra: [
     {
       id: 'lines',
       title: 'New lines, verbatim',
       body: [
-        '1. **A project you can view but not edit, that can be copied:** "They can view it but not edit it, so update_app_using_prompt and ask_question don\'t apply to it. When they ask to change "this", offer to remix it into a copy they can edit: create_app_from_prompt with sourceReplId <id>."',
-        '2. **A project you can\'t edit or copy:** "…tell them they can only view it, and offer to build something like it with create_app_from_prompt."',
-        '3. **An empty library, or a search with no results:** "Nothing in the user\'s Replit <tab> matched "<query>". Offer to build it with create_app_from_prompt." / "The user has nothing in their Replit <tab> yet. Offer to build something with create_app_from_prompt."',
-        '4. **The tool description:** "Open the user\'s Replit Library as an interactive browser: their projects, or the apps, slide decks, designs and design systems built inside them, with thumbnails and a click-through live preview. Use this when the user wants to see, browse, find, or show their Replit work (e.g. "show my Replit projects", "open my slides on Replit", "find my design system"). The widget also lets the user start a new project. Prefer search_apps when you only need a replId and nothing should be shown."',
-        '5. **No personal workspace:** "The user\'s Replit account has no personal workspace, so the library has nothing to show. Reconnecting Replit and choosing a team workspace makes the library show that workspace."',
+        '1. **A recipe you can view but not edit, that can be copied:** "They can view it but not edit it, so edit_recipe and scale_recipe don\'t apply to it. When they ask to change "this", offer to copy it into their own cookbook, where they can edit it: create_recipe with sourceRecipeId <id>."',
+        '2. **A recipe you can\'t edit or copy:** "…tell them they can only view it, and offer to write something like it with create_recipe."',
+        '3. **An empty cookbook, or a search with no results:** "Nothing in the user\'s <tab> matched "<query>". Offer to write it with create_recipe." / "The user has nothing in their <tab> yet. Offer to write something with create_recipe."',
+        '4. **The tool description:** "Open the user\'s cookbook as an interactive browser: their recipes, or the menus, shopping lists, meal plans and photo albums built from them, with thumbnails and a click-through full page. Use this when the user wants to see, browse, find, or show what they have saved (e.g. "show my soup recipes", "open my menu for Sunday", "find my shopping list"). The page also lets the user start a new recipe. Prefer search_recipes when you only need a recipe ID and nothing should be shown."',
+        '5. **No cookbook yet:** "The user\'s account has no cookbook of its own, so there is nothing to show. Signing in again and choosing a family cookbook makes the page show that cookbook."',
       ].join('\n'),
     },
   ],
   call: 'Ship these five as written, or edit some first.',
   risk: [
-    '- Remix only ever comes as an offer after the user asks to change something they can\'t edit. Copying is web\'s own behavior for viewers, and `sourceReplId` already exists on main.',
+    '- A copy only ever comes as an offer after the user asks to change something they can\'t edit. Copying is the site\'s own behavior for viewers, and `sourceRecipeId` already exists.',
     '- Each line is a one-line constant, so edits are cheap until we submit. After that, changing the description means another review.',
     "- Tomorrow's ChatGPT run exercises lines 1 to 3.",
   ].join('\n'),
@@ -115,9 +115,9 @@ test('a decision shows, is improved in place, and is closed', async ($, on) => {
     await ui.unmount()
   }
 
-  // He quotes the stale Statsig line and asks about it.
+  // He quotes the stale feature flags line and asks about it.
   const sent = await $.prompt.submit({
-    text: "> Statsig gates: created by hand, per your rule that agents never write to Statsig.\n\nisn't this out of date?",
+    text: "> Feature flags: created by hand, per your rule that agents never write to the flag service.\n\nisn't this out of date?",
     wait: false,
     origin: { kind: 'composer' },
   })
@@ -126,12 +126,12 @@ test('a decision shows, is improved in place, and is closed', async ($, on) => {
 
   const edited = await $.tool.call({
     tool: tool('edit'),
-    note: 'Statsig: agents create gates via reviewed manifests now',
+    note: 'Flags: agents create them in the config file now',
     edits: [
       {
         section: 'fyi',
-        old: "created by hand, per your rule that agents never write to Statsig. It's still your task: the library gate on staging only, targeted by user ID, plus the kill gate.",
-        new: 'an agent creates them through reviewed `statsig/` manifests. Targeting and enablement stay yours: the library gate on staging only, targeted by user ID, plus the kill gate.',
+        old: "created by hand, per your rule that agents never write to the flag service. It's still your task: the recipe flag on the test site only, targeted by user ID, plus the off switch.",
+        new: 'an agent creates them in the shared `flags/` folder. Turning them on stays yours: the recipe flag on the test site only, targeted by user ID, plus the off switch.',
       },
     ],
   } as never)
@@ -139,9 +139,9 @@ test('a decision shows, is improved in place, and is closed', async ($, on) => {
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   // The card carries the new text and no change marks; the note is history only.
-  expect(await ui.find({ type: 'Text', text: /Statsig: agents create/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Flags: agents create/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /●/ })).toBeUndefined()
-  expect((await ui.find({ type: 'Markdown', text: /reviewed `statsig\/` manifests/ }))).toBeDefined()
+  expect((await ui.find({ type: 'Markdown', text: /shared `flags\/` folder/ }))).toBeDefined()
   await ui.unmount()
 
   // An edit naming text that isn't there is refused with a reason.
@@ -167,7 +167,7 @@ test('a decision shows, is improved in place, and is closed', async ($, on) => {
   expect(archive?.[1]).toContain('**Note:** line 4 waits for the store review')
   expect(JSON.stringify(await $.tool.call({ tool: tool('read') } as never))).toContain(': yes, ship all five (')
   expect(archive?.[1]).toContain('yes, ship all five')
-  expect(archive?.[1]).toContain('reviewed `statsig/` manifests')
+  expect(archive?.[1]).toContain('shared `flags/` folder')
 
   const next = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect((await next.find({ type: 'Text', text: /Decision 2 of 2/ }))?.text).toBe('Decision 2 of 2')
