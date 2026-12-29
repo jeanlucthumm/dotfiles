@@ -551,6 +551,23 @@
         "type": "github"
       }
     },
+    "nixpkgs-wrappers": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796777105,
+        "narHash": "sha256-ynZ3O6WNTslQfA0hpdU0uFzWUotNZBnnOIQRwBHWCIw=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "4291810955bda270551e82d461480abf4aa7bc01",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "4291810955bda270551e82d461480abf4aa7bc01",
+        "type": "github"
+      }
+    },
     "nixpkgs_2": {
       "locked": {
         "lastModified": 1796739320,
@@ -682,6 +699,7 @@
         "nix-openclaw": "nix-openclaw",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-ailab": "nixpkgs-ailab",
+        "nixpkgs-wrappers": "nixpkgs-wrappers",
         "pyproject-build-systems": "pyproject-build-systems",
         "pyproject-nix": "pyproject-nix",
         "reddit-easy-post": "reddit-easy-post",

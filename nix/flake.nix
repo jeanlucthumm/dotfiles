@@ -104,6 +104,14 @@
     # cache at some revisions and takes hours to compile at the others, so a
     # system update must not be able to move it.
     nixpkgs-ailab.url = "github:NixOS/nixpkgs/9ac0edc06bfb33e6c0000be79d98ef8d89e26503";
+
+    # Source of the NixOS wrappers module only (autoimport/modules/security.nix),
+    # slightly newer than `nixpkgs`.
+    # TODO: remove both once `nixpkgs` is bumped past this revision.
+    nixpkgs-wrappers = {
+      url = "github:NixOS/nixpkgs/4291810955bda270551e82d461480abf4aa7bc01";
+      flake = false;
+    };
   };
 
   outputs = inputs: let

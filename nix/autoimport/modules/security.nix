@@ -1,6 +1,18 @@
 # Crypto, auth, SSH, security, etc.
-{
-  flake.modules.nixos.base = {pkgs, ...}: {
+fp: {
+  flake.modules.nixos.base = {
+    lib,
+    pkgs,
+    ...
+  }: {
+    # See the `nixpkgs-wrappers` input in flake.nix.
+    disabledModules = ["security/wrappers/default.nix"];
+    imports = ["${fp.inputs.nixpkgs-wrappers}/nixos/modules/security/wrappers/default.nix"];
+    # Pinned by rev, so a flake update would leave it behind.
+    warnings =
+      lib.optional (fp.inputs.nixpkgs.lastModified > fp.inputs.nixpkgs-wrappers.lastModified)
+      "nixpkgs is now newer than nixpkgs-wrappers: drop that input and its override in security.nix";
+
     programs = {
       # Manages GPG keys for signing stuff like git commits
       gnupg.agent = {
