@@ -19,8 +19,10 @@ const MAX_RESTORES = 20 // per load; past this, drops are ignored
 let restores = 0
 let checking: Promise<void> | undefined // the timer and a turn start can overlap
 
-// Drop log, one file per session, for finding what removes the tool:
-// ~/.local/state/self-compact/<session id>.log. Delete with the workaround.
+// Log, one file per session: when the tool was dropped, and how each compaction ended.
+// ~/.local/state/self-compact/<session id>.log
+// The client attach/detach lines are clues to what drops the tool. They go when the
+// re-registering above does.
 let logPath: string | undefined
 let logTail: Promise<void> = Promise.resolve()
 function log($: Api, line: string): Promise<void> {
@@ -58,9 +60,6 @@ const REARM_GAP = 5 // re-arm once the fill drops this far under the threshold (
 const MARK = '[context note]'
 const SUMMARY_START = 'This session is being continued' // first words of a compaction summary
 
-// Set by the tool call, consumed at the end of the main loop's turn. A reload
-// drops it, which only loses a pending request.
-let pending = false
 // Per load: the session's role, and whether this crossing's note is out
 // (undefined until checked against the conversation, which survives reloads).
 let role: keyof typeof LIMITS | undefined
@@ -95,6 +94,74 @@ async function noteSinceCompaction($: Api): Promise<boolean> {
   return false
 }
 
+// The compaction the tool asked for: 'asked' until the main loop's turn ends, then
+// 'queued' until it has run. 'held' is one the engine refused because the session was
+// stopped; every turn end tries it again. A reload or /clear forgets the request.
+let request: 'none' | 'asked' | 'queued' | 'held' = 'none'
+let compacted = false // a compaction finished since the request was queued
+let failures = 0 // in a row, cancelled ones left out
+
+// Once a person stops a turn, mods can't run commands or start turns until that person
+// sends something. Messages from other sessions and wake-ups don't count.
+const STOPPED = /session was stopped/
+
+// Runs the /compact command, because headless sessions (every remote-control child)
+// refuse $.session.compact. Terminal sessions allow it even after a stop, so it is the
+// fallback when the command is refused. A cancelled /compact answers {} just like one
+// that worked, so the PostCompact hook tells them apart.
+async function compact($: Api): Promise<void> {
+  const isRetry = request === 'held'
+  request = 'queued'
+  compacted = false
+  const reason = await $.command.run({ command: 'compact' }).then(
+    r => r.text?.trim(),
+    err => $.session.compact({}).then(r => r.skip, () => String(err)),
+  )
+  if (request !== 'queued') return // a /clear dropped it
+  if (compacted) {
+    request = 'none'
+    return log($, 'compacted')
+  }
+  if (reason && STOPPED.test(reason)) {
+    request = 'held'
+    if (!isRetry) await reportHeld($)
+    return
+  }
+  request = 'none'
+  await reportFailure($, reason)
+}
+
+async function reportHeld($: Api): Promise<void> {
+  await log($, 'on hold: the session was stopped')
+  await note(
+    $,
+    `[self-compact] The compaction you queued is on hold: the session was stopped, so it ` +
+      `can't run until the person sends a message here. It runs by itself after that turn.`,
+  )
+}
+
+// The first failure starts a turn, so the person hears about it even when nothing
+// else is coming. A repeat only leaves a note for the next turn, so a session that
+// keeps retrying can't loop. So does a cancelled one: the person already knows.
+async function reportFailure($: Api, reason: string | undefined): Promise<void> {
+  if (reason) failures++
+  const why = reason || 'no reason given, so it was probably cancelled'
+  await log($, `not compacted: ${why}`)
+  const text =
+    `[self-compact] The compaction you queued did not happen, and the conversation is as long ` +
+    `as before. Tell the person, and don't queue another until the cause is gone. Cause: ${why}`
+  if (reason && failures === 1) {
+    const isSent = await $.prompt.submit({ text }).then(r => r.drop === undefined, () => false)
+    if (isSent) return
+  }
+  await note($, text)
+}
+
+// Leaves a note in the conversation. The model reads it at its next turn.
+async function note($: Api, text: string): Promise<void> {
+  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.tool.register(SPEC)
@@ -119,23 +186,37 @@ export const register: Register = on => {
   })
 
   on('tool.call', { tool: TOOL }, async () => {
-    pending = true
-    return { result: 'Compaction queued for when this turn ends. End the turn now.' }
+    if (request === 'queued') {
+      return { result: 'Already queued: it runs once the session is idle. End the turn now.' }
+    }
+    request = 'asked'
+    return {
+      result:
+        'Compaction queued for when this turn ends. End the turn now. ' +
+        'If it fails, a [self-compact] message will say so.',
+    }
   }).catch(() => ({ deny: 'self-compact: could not queue the compaction' }))
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
-    if (pending && e.agentId === undefined && !e.isAborted) {
-      pending = false
-      // Input already waiting (a peer message, a due wakeup, a task notification)
-      // can start the next turn before this call lands, and compact rejects while
-      // a turn runs. Keep the request so the next main-loop turn end retries.
-      $.session.compact({}).catch(err => {
-        pending = true
-        $.ui.toast(`self-compact: ${String(err)}`)
-      })
+    const isWaiting = request === 'asked' || request === 'held'
+    if (isWaiting && e.agentId === undefined && !e.isAborted) {
+      void compact($).catch(err => log($, `reporting failed: ${String(err)}`))
     }
     return done
+  })
+
+  on('classic.PostCompact', async ($, e, next) => {
+    if (e.agent_id === undefined) {
+      compacted = true
+      failures = 0
+    }
+    return next(e)
+  })
+
+  on('session.end', async ($, e, next) => {
+    if (e.reason === 'clear') request = 'none'
+    return next(e)
   })
 
   on('session.measure', async ($, e, next) => {
@@ -156,7 +237,7 @@ export const register: Register = on => {
       `${MARK} Your context is at ${pct}% of its window; the threshold for your role ` +
       `(${role}) is ${limit}%. Whether and when to compact is your call. The mechanism, if ` +
       `you use it: /pre-compact, then the ${TOOL} tool, which compacts once your turn ends.`
-    await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+    await note($, text)
     return done
   }).catch(($, e, next) => next(e))
 }
