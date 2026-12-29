@@ -1,6 +1,7 @@
 fp: {
   perSystem = {pkgs, ...}: {
     packages = {
+      agent-device = pkgs.callPackage ./_derivations/agent-device.nix {};
       mcp-opennutrition = pkgs.callPackage ./_derivations/mcp-opennutrition.nix {};
       mcp-language-server = pkgs.callPackage ./_derivations/mcp-language-server.nix {};
       reddit-mcp-server = pkgs.callPackage ./_derivations/reddit-mcp-server.nix {};

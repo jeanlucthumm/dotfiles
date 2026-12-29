@@ -21,6 +21,9 @@
     };
   };
 
+  # Read over the tailnet on 2026-12-28; the LAN address gave the same key.
+  macmini.hostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILGD1V8G0MuI05q1Q5V3Tm2j7rd+DbAj4JJbEpMzM9Vu";
+
   phone = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILASMv9zSPwIF9ihPRdzHCZSgYec9P2PlVceItWMjhuO";
   server = {
     ssh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIXzzsAaXcrCbDTYz4Yhv7D9rpkqnxI3qmBimZcEW1Pi";
