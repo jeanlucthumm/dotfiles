@@ -19,7 +19,7 @@ if [[ $EUID -ne 0 ]]; then
 fi
 
 # Verify backup directories exist
-BACKUP_DIRS=("/srv/backups/home" "/srv/backups/homeassistant" "/srv/backups/plex" "/srv/backups/openclaw")
+BACKUP_DIRS=("/srv/backups/home" "/srv/backups/homeassistant" "/srv/backups/plex" "/srv/backups/jellyfin" "/srv/backups/openclaw")
 for dir in "${BACKUP_DIRS[@]}"; do
     if [[ ! -d "$dir" ]]; then
         echo "Error: Backup directory not found: $dir"
@@ -33,6 +33,7 @@ echo
 # Stop services
 echo "Stopping services..."
 systemctl stop plex.service || true
+systemctl stop jellyfin.service || true
 systemctl stop podman-homeassistant.service || true
 echo "✓ Services stopped"
 echo
@@ -59,6 +60,13 @@ chown -R plex:media "/var/lib/plex/Plex Media Server/Plug-in Support/Databases"
 echo "✓ Plex database restored"
 echo
 
+# Restore Jellyfin (the backup leaves out logs, artwork and thumbnails)
+echo "Restoring Jellyfin data..."
+rsync -av --delete --exclude /log/ --exclude /metadata/ --exclude /data/trickplay/ /srv/backups/jellyfin/ /var/lib/jellyfin/
+chown -R jellyfin:media /var/lib/jellyfin
+echo "✓ Jellyfin data restored"
+echo
+
 # Restore Openclaw data
 echo "Restoring Openclaw data..."
 rsync -av --delete /srv/backups/openclaw/ /var/lib/openclaw/
@@ -69,6 +77,7 @@ echo
 # Restart services
 echo "Starting services..."
 systemctl start plex.service
+systemctl start jellyfin.service
 systemctl start podman-homeassistant.service
 echo "✓ Services started"
 echo
@@ -77,4 +86,5 @@ echo "=== Restore Complete ==="
 echo
 echo "Verify services are running:"
 echo "  systemctl status plex"
+echo "  systemctl status jellyfin"
 echo "  systemctl status podman-homeassistant"
