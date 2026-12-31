@@ -12,6 +12,9 @@ rev=$(gh api repos/jeanlucthumm/dotfiles/commits/master --jq .sha)
 deploy "github:jeanlucthumm/dotfiles/$rev?dir=nix#server"
 ```
 
+Then run `live sync`: the deploy switched off every session's live change, and
+this puts them back.
+
 Run it in background Bash and report the commit. `--dry-activate` first when
 the change touches units or networking: prints what would restart, changes
 nothing.
