@@ -103,6 +103,7 @@ it lists. The NixOS reflex of `options.foo.enable` plus `mkIf` is wrong here.
 ## Common commands
 
 - **Home Manager restart**: `sudo systemctl restart home-manager-jeanluc`
+- **Try and land a change on the server**: `live`, below
 - **Deploy**: `deploy .#server` or `deploy .#macmini` (the only deploy-rs nodes)
 - **Validate**: `nix flake check`
 - **Build a host without switching**: `nix build .#nixosConfigurations.<host>.config.system.build.toplevel`
@@ -110,6 +111,30 @@ it lists. The NixOS reflex of `options.foo.enable` plus `mkIf` is wrong here.
 Evaluation is cross-platform: `nix eval` of an `x86_64-linux` host works fine from
 the macbook, so type errors can be caught without a Linux builder. Only *building*
 needs the right platform.
+
+## Changing the server: `live`
+
+For sessions on `server`, in a jj workspace of `~/dotfiles`. Jean-Luc asking for
+a change is his OK to run, merge and deploy it.
+
+1. Edit, `jj describe -m "<scope>: <what>"`, then `live up`. It builds the
+   change together with every other session's live change, switches to it, and
+   pushes it to its draft PR. Repeat after every edit.
+2. Once the reviews and checks for its size have passed: `live land`. It merges
+   the PR, makes master the boot default and drops the change from the live
+   ones.
+
+- Exit 3 means it needs him: the change touches something on the ask-first list
+  (`jl.askFirst`: secrets, logins and network, what agents may do, backups and
+  data, versions; plus Terraform), or publishing it would leak something
+  personal. Show him the message. Rerun with `--ok` only after he agreed to it.
+- A change he didn't ask for needs his OK before the first `live up`.
+- A module with a fact agents must not change alone adds it to `jl.askFirst`.
+- After any other deploy or a reboot, `live sync` puts the live changes back.
+- Only `nix/` takes effect. Files that yadm puts in `$HOME` wait for the merge.
+- Text you publish yourself (PR descriptions, comments): `leak-scan <file` first.
+
+`autoimport/modules/live/live.sh` explains how it works.
 
 ## Secrets
 
@@ -155,8 +180,9 @@ imported by `macbook-work`. Put anything work-private there.
 
 ## Version control with yadm
 
-**This repo is tracked by yadm, not a standalone git/jj repo** — there is no `.git`
-here and `jj` will not work. (This overrides the global "we use jj" instruction.)
+**In `~/nix`, this repo is tracked by yadm, not a standalone git/jj repo**: there is
+no `.git` there and `jj` will not work. (This overrides the global "we use jj"
+instruction.) `~/dotfiles` on the server is a jj repo: use `live`, above.
 
 - **Semi-automated commit workflow**:
   1. `yadm status` to see modified files
