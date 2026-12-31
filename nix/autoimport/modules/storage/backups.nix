@@ -147,6 +147,34 @@
       };
     };
 
+    # Jellyfin: settings, users, libraries and watch history. Artwork, metadata
+    # and scrubbing thumbnails are left out; Jellyfin makes them again. The
+    # database is copied with SQLite's backup command because Jellyfin may be
+    # writing to it.
+    systemd.services.jellyfin-backup = {
+      description = "Backup Jellyfin data to ZFS pool";
+      path = [pkgs.rsync pkgs.sqlite];
+      script = ''
+        mkdir -p /srv/backups/jellyfin/data
+        sqlite3 /var/lib/jellyfin/data/jellyfin.db ".backup /srv/backups/jellyfin/data/jellyfin.db"
+        rsync -a --delete --exclude /log/ --exclude /metadata/ --exclude /data/trickplay/ \
+          --exclude '/data/jellyfin.db*' /var/lib/jellyfin/ /srv/backups/jellyfin/
+      '';
+      serviceConfig = {
+        Type = "oneshot";
+        User = "root";
+      };
+    };
+
+    systemd.timers.jellyfin-backup = {
+      description = "Weekly Jellyfin backup";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        OnCalendar = "Sun *-*-* 14:11:00";
+        Persistent = true;
+      };
+    };
+
     # Openclaw data backup
     systemd.services.openclaw-backup = {
       description = "Backup Openclaw data to ZFS pool";
@@ -173,6 +201,7 @@
       "d /srv/backups/data 0700 jeanluc users -"
       "d /srv/backups/homeassistant 0755 root root -"
       "d /srv/backups/plex 0755 root root -"
+      "d /srv/backups/jellyfin 0700 root root -"
       "d /srv/backups/openclaw 0755 root root -"
     ];
   };
