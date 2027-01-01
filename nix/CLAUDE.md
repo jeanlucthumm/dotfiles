@@ -97,7 +97,7 @@ it lists. The NixOS reflex of `options.foo.enable` plus `mkIf` is wrong here.
 | `server-mini` | NixOS, x86_64 | Second small server |
 | `iso` | NixOS, x86_64 | Bootstrap installer ISO for nixos-anywhere |
 | `macbook` | nix-darwin, aarch64 | Personal laptop |
-| `macmini` | nix-darwin, aarch64 | Headless iCloud/Syncthing bridge, deployed with deploy-rs |
+| `macmini` | nix-darwin, aarch64 | Headless iCloud/Syncthing bridge and iOS builds for the server's agents, deployed with deploy-rs |
 | `developer@cloud-vm` | Home Manager only | Standalone HM for cloud dev boxes |
 
 ## Common commands

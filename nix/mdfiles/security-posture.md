@@ -101,9 +101,10 @@ The disk passphrase is deliberately separate from the hardware key, so stealing 
 | Desktop | Server | Hardware key |
 | Phone | Desktop, server, macmini | Software key |
 | Server | Itself and GitHub | File key |
+| Server | Macmini, only as `iosdev` | File key |
 | Macmini | Nothing | None |
 
-1. **Downhill only.** Macbook, then desktop, then server. Nothing lower reaches back up. If the server ever needs the desktop's GPU, that goes through a purpose-built service with its own auth, not SSH.
+1. **Downhill only.** Macbook, then desktop, then server. Nothing lower reaches back up. If the server ever needs the desktop's GPU, that goes through a purpose-built service with its own auth, not SSH. The one exception is iOS builds: they need a Mac, and a build runs any code it is given, so what contains it is the user it runs as. `iosdev` has no sudo, no Apple account and no view into my home, so a breached server gets a build box and nothing of mine.
 2. **Hardware where I sit, files where I don't.** A file key can be copied once and used from anywhere until someone notices. A hardware key only works while the attacker is still on the box, which shrinks how much depends on detection.
 3. **The list lives in nix** (`secrets/_pubkeys.nix`). Hand-added keys are stopgaps.
 

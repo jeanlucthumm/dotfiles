@@ -1,0 +1,66 @@
+# Proves the `ios` command (nix/autoimport/modules/ios-dev.nix) on a real Mac,
+# set up the way the Mac Mini is: a plain user with no sudo that has never logged
+# in at the screen, reached only over ssh.
+name: ios-dev
+on:
+  push:
+    paths:
+      - nix/autoimport/modules/_ios-dev/**
+      - .github/workflows/ios-dev.yml
+permissions:
+  contents: read
+concurrency:
+  group: ios-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  loop:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [xcode-27, macos-26]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 60
+    env:
+      files: ${{ github.workspace }}/nix/autoimport/modules/_ios-dev
+      out: ${{ github.workspace }}/out
+      mac: iosdev@localhost
+    steps:
+      - name: Get the code
+        run: git clone -q --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+      - name: Install what nix installs on the Mac Mini
+        run: |
+          brew install --quiet xcodegen bash coreutils gnu-sed
+          npm install --global --ignore-scripts --prefix /opt/homebrew agent-device@0.22.21
+          which node xcodegen agent-device
+      - name: Make the user
+        run: |
+          sudo dseditgroup -o create -i 610 iosdev
+          sudo sysadminctl -addUser iosdev -UID 610 -GID 610 -shell /bin/zsh -home /Users/iosdev -password "$(uuidgen)"
+          sudo createhomedir -c -u iosdev >/dev/null
+          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+          sudo -u iosdev mkdir -m 700 /Users/iosdev/.ssh
+          echo "restrict $(cat ~/.ssh/id_ed25519.pub)" | sudo -u iosdev tee /Users/iosdev/.ssh/authorized_keys >/dev/null
+          sudo launchctl enable system/com.openssh.sshd
+          sudo launchctl bootstrap system /System/Library/LaunchDaemons/ssh.plist || true
+          sudo dseditgroup -o edit -a iosdev -t user com.apple.access_ssh || true
+          sleep 2
+          ssh-keyscan -t ed25519 localhost >>~/.ssh/known_hosts
+          printf 'Host *\n  ControlMaster auto\n  ControlPath ~/.ssh/%%r@%%h\n  ControlPersist 10m\n' >>~/.ssh/config
+          ssh -o BatchMode=yes "$mac" 'id; launchctl managername'
+      - name: Run the loop
+        run: |
+          export PATH=/opt/homebrew/opt/gnu-sed/libexec/gnubin:/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH
+          bash "$files/test/loop.sh"
+      - name: Keep the pictures
+        if: always()
+        run: |
+          mkdir -p "$out"
+          sudo bash -c 'cp /Users/iosdev/work/*/*.log /Users/iosdev/.agent-device/sessions/*/runner.log "$0/"; chmod a+r "$0"/*' "$out" || true
+          ls -la "$out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.image }}
+          path: out
+          retention-days: 7

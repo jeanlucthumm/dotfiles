@@ -3,6 +3,7 @@ fp: {
     modules = with fp.config.flake.modules.darwin; [
       base
       syncthing
+      iosDev
       {
         networking.hostName = "macmini";
         jl.system = "aarch64-darwin";
